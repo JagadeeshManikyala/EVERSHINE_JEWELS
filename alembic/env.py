@@ -13,6 +13,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from api.app.core.config import get_settings, normalize_database_url  # noqa: E402
+from api.app.database.session import get_pg_connect_args  # noqa: E402
 from api.app.models import Base  # noqa: E402, F401
 
 config = context.config
@@ -61,10 +62,17 @@ def run_migrations_online() -> None:
     section = config.get_section(config.config_ini_section, {})
     section["sqlalchemy.url"] = url
 
+    connect_args = (
+        {"check_same_thread": False}
+        if url.startswith("sqlite")
+        else get_pg_connect_args(url)
+    )
+
     connectable = engine_from_config(
         section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
 
     with connectable.connect() as connection:

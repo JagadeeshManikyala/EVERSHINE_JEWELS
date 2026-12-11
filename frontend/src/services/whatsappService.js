@@ -9,16 +9,60 @@ export function sanitizeWhatsAppNumber(phoneNumber) {
 }
 
 /**
- * Generate the formatted WhatsApp enquiry message for a gold jewellery product.
- * Omits price completely when product.show_price is false or price is null.
+ * Verify a URL is an explicit http:// or https:// web URL before rendering social icons.
  */
-export function generateProductEnquiryMessage(product, businessName = 'EVERSHINE JEWELS') {
+export function isValidHttpUrl(url) {
+  if (!url || !String(url).trim()) return false
+  try {
+    const parsed = new URL(String(url).trim())
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Generate the formatted WhatsApp enquiry message for a gold jewellery product.
+ * Supports an optional admin-configured template and omits hidden prices completely.
+ */
+export function generateProductEnquiryMessage(
+  product,
+  businessName = 'EVERSHINE JEWELS',
+  template = ''
+) {
+  const safeBusinessName = businessName || 'EVERSHINE JEWELS'
   if (!product) {
-    return `Hello ${businessName},\n\nI would like to enquire about your gold jewellery collection.`
+    return `Hello ${safeBusinessName},\n\nI would like to enquire about your gold jewellery collection.`
+  }
+
+  const weightFormatted = formatWeightNumber(product.weight)
+  const hasVisiblePrice =
+    Boolean(product.show_price) && product.price !== null && product.price !== undefined
+  const formattedPrice = hasVisiblePrice ? formatINR(product.price) : ''
+
+  const customTemplate = String(template || '').trim()
+  if (customTemplate) {
+    const replaced = customTemplate
+      .replace(/\{business_name\}/g, safeBusinessName)
+      .replace(/\{product_name\}/g, product.name || '')
+      .replace(/\{product_code\}/g, product.product_code || '')
+      .replace(/\{gold_purity\}/g, product.gold_purity || '')
+      .replace(/\{weight\}/g, weightFormatted ? `${weightFormatted} grams` : '')
+      .replace(/\{price\}/g, formattedPrice ? `Price: ${formattedPrice}` : '')
+
+    return replaced
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+$/g, ''))
+      .filter((line, idx, arr) => {
+        if (line !== '') return true
+        return idx > 0 && idx < arr.length - 1 && arr[idx - 1] !== ''
+      })
+      .join('\n')
+      .trim()
   }
 
   const lines = [
-    `Hello ${businessName || 'EVERSHINE JEWELS'},`,
+    `Hello ${safeBusinessName},`,
     '',
     'I am interested in the following jewellery product.',
     '',
@@ -31,13 +75,12 @@ export function generateProductEnquiryMessage(product, businessName = 'EVERSHINE
     lines.push('', `Gold Purity: ${product.gold_purity}`)
   }
 
-  const weightFormatted = formatWeightNumber(product.weight)
   if (weightFormatted) {
     lines.push('', `Weight: ${weightFormatted} grams`)
   }
 
-  if (product.show_price && product.price !== null && product.price !== undefined) {
-    lines.push('', `Price: ${formatINR(product.price)}`)
+  if (hasVisiblePrice) {
+    lines.push('', `Price: ${formattedPrice}`)
   }
 
   lines.push('', 'Please share more details about this product.')
@@ -71,7 +114,11 @@ export function openWhatsAppEnquiry(product, settings) {
   }
 
   const businessName = settings?.business_name || 'EVERSHINE JEWELS'
-  const message = generateProductEnquiryMessage(product, businessName)
+  const message = generateProductEnquiryMessage(
+    product,
+    businessName,
+    settings?.whatsapp_message_template || ''
+  )
   const url = generateWhatsAppUrl(digits, message)
 
   if (!url) {

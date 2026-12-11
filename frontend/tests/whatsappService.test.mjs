@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   generateProductEnquiryMessage,
   generateWhatsAppUrl,
+  isValidHttpUrl,
   openWhatsAppEnquiry,
 } from '../src/services/whatsappService.js'
 
@@ -64,4 +65,31 @@ test('openWhatsAppEnquiry blocks unavailable products', () => {
     { whatsapp_number: '919876543210' }
   )
   assert.deepEqual(res, { ok: false, reason: 'unavailable' })
+})
+
+test('generateProductEnquiryMessage supports custom WhatsApp template and omits hidden price', () => {
+  const tpl = 'Hi {business_name}! Enquiry for {product_name} [{product_code}] {weight}\n{price}'
+  const withPrice = generateProductEnquiryMessage(
+    { name: 'Haram', product_code: 'EJ010', weight: 25, price: 200000, show_price: true },
+    'EVERSHINE GOLD',
+    tpl
+  )
+  assert.equal(
+    withPrice,
+    'Hi EVERSHINE GOLD! Enquiry for Haram [EJ010] 25 grams\nPrice: ₹2,00,000'
+  )
+
+  const hiddenPrice = generateProductEnquiryMessage(
+    { name: 'Haram', product_code: 'EJ010', weight: 25, price: 200000, show_price: false },
+    'EVERSHINE GOLD',
+    tpl
+  )
+  assert.equal(hiddenPrice.includes('Price:'), false)
+  assert.equal(hiddenPrice, 'Hi EVERSHINE GOLD! Enquiry for Haram [EJ010] 25 grams')
+})
+
+test('isValidHttpUrl allows only explicit http/https URLs', () => {
+  assert.equal(isValidHttpUrl('https://instagram.com/evershine'), true)
+  assert.equal(isValidHttpUrl('javascript:alert(1)'), false)
+  assert.equal(isValidHttpUrl(''), false)
 })

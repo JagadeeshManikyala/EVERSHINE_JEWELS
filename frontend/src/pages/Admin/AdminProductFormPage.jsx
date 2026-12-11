@@ -115,7 +115,7 @@ export default function AdminProductFormPage() {
       setImages((prev) => [...prev, ...uploadedItems])
     } catch (err) {
       setUploadError(
-        getApiErrorMessage(err, 'Failed to upload image. Ensure Cloudinary credentials are configured.')
+        getApiErrorMessage(err, 'Failed to upload image. Ensure Neon S3 storage credentials are configured.')
       )
     } finally {
       setUploading(false)
@@ -284,7 +284,7 @@ export default function AdminProductFormPage() {
                 value={form.name}
                 onChange={(e) => handleField('name', e.target.value)}
                 placeholder="e.g. Traditional Gold Necklace"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               />
             </div>
 
@@ -298,7 +298,7 @@ export default function AdminProductFormPage() {
                 value={form.product_code}
                 onChange={(e) => handleField('product_code', e.target.value.toUpperCase())}
                 placeholder="e.g. EJ007"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm font-mono uppercase focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm font-mono uppercase focus:outline-none focus:border-[#C6A15B]"
               />
             </div>
 
@@ -310,7 +310,7 @@ export default function AdminProductFormPage() {
                 required
                 value={form.category_id}
                 onChange={(e) => handleField('category_id', e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               >
                 <option value="">Select Category</option>
                 {categories.map((cat) => (
@@ -329,7 +329,7 @@ export default function AdminProductFormPage() {
                 required
                 value={form.gold_purity}
                 onChange={(e) => handleField('gold_purity', e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               >
                 <option value="18K">18K</option>
                 <option value="22K">22K</option>
@@ -349,7 +349,7 @@ export default function AdminProductFormPage() {
                 value={form.weight}
                 onChange={(e) => handleField('weight', e.target.value)}
                 placeholder="e.g. 15.0"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               />
             </div>
 
@@ -364,7 +364,7 @@ export default function AdminProductFormPage() {
                 value={form.price}
                 onChange={(e) => handleField('price', e.target.value)}
                 placeholder="Leave blank if price on enquiry"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               />
             </div>
 
@@ -375,7 +375,7 @@ export default function AdminProductFormPage() {
               <select
                 value={form.availability}
                 onChange={(e) => handleField('availability', e.target.value)}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
               >
                 <option value="available">Available</option>
                 <option value="unavailable">Unavailable</option>
@@ -404,7 +404,7 @@ export default function AdminProductFormPage() {
               value={form.description}
               onChange={(e) => handleField('description', e.target.value)}
               placeholder="Describe craftsmanship, finish, occasion, or sizing notes..."
-              className="w-full px-3.5 py-2.5 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+              className="w-full px-3.5 py-2.5 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
             />
           </div>
 
@@ -447,7 +447,7 @@ export default function AdminProductFormPage() {
                 Product Images
               </h2>
               <p className="text-xs text-[#777777]">
-                Upload multiple photos to Cloudinary, choose the primary image, and reorder.
+                Upload multiple photos (up to 4 MB each) to Neon S3 storage, choose the primary image, and reorder.
               </p>
             </div>
 
@@ -477,13 +477,13 @@ export default function AdminProductFormPage() {
               type="url"
               value={manualUrl}
               onChange={(e) => setManualUrl(e.target.value)}
-              placeholder="Or add an image URL (e.g. /images/samples/... or https://...)"
-              className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+              placeholder="Or paste image URL..."
+              className="flex-1 min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
             />
             <button
               type="button"
               onClick={handleAddManualUrl}
-              className="min-h-[42px] px-4 py-2 border border-[#E5D2A5] text-xs font-medium rounded-lg hover:border-[#C6A15B] cursor-pointer"
+              className="min-h-[44px] px-4 py-2 border border-[#E5D2A5] text-xs font-medium rounded-lg hover:border-[#C6A15B] cursor-pointer"
             >
               Add URL
             </button>
@@ -522,7 +522,7 @@ export default function AdminProductFormPage() {
                         disabled={idx === 0}
                         onClick={() => handleMoveImage(idx, -1)}
                         title="Move earlier"
-                        className="p-1.5 border border-[#E5D2A5] rounded disabled:opacity-35 cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center p-1.5 border border-[#E5D2A5] rounded disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                       </button>
@@ -531,7 +531,7 @@ export default function AdminProductFormPage() {
                         disabled={idx === images.length - 1}
                         onClick={() => handleMoveImage(idx, 1)}
                         title="Move later"
-                        className="p-1.5 border border-[#E5D2A5] rounded disabled:opacity-35 cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center p-1.5 border border-[#E5D2A5] rounded disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
@@ -541,7 +541,7 @@ export default function AdminProductFormPage() {
                         type="button"
                         onClick={() => handleSetPrimary(idx)}
                         title="Set as primary image"
-                        className={`p-1.5 rounded border cursor-pointer ${
+                        className={`min-w-[34px] min-h-[34px] inline-flex items-center justify-center p-1.5 rounded border cursor-pointer ${
                           img.is_primary
                             ? 'bg-[#C6A15B] text-white border-[#C6A15B]'
                             : 'border-[#E5D2A5] text-[#777777] hover:text-[#252525]'
@@ -553,7 +553,7 @@ export default function AdminProductFormPage() {
                         type="button"
                         onClick={() => handleRemoveImage(idx)}
                         title="Remove image"
-                        className="p-1.5 border border-red-200 text-red-600 rounded hover:bg-red-50 cursor-pointer"
+                        className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center p-1.5 border border-red-200 text-red-600 rounded hover:bg-red-50 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

@@ -165,13 +165,13 @@ export default function AdminCategoriesPage() {
           Loading categories...
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
           {categories.map((cat) => (
             <div
               key={cat.id}
-              className="bg-white border border-[#E5D2A5]/60 rounded-xl overflow-hidden flex flex-col"
+              className="bg-white border border-[#E5D2A5]/60 rounded-xl overflow-hidden flex flex-row sm:flex-col"
             >
-              <div className="aspect-[16/10] bg-[#F8F5EF] relative">
+              <div className="w-24 sm:w-full min-h-[112px] sm:min-h-0 sm:aspect-[16/10] bg-[#F8F5EF] relative shrink-0">
                 <img
                   src={optimizeImageUrl(
                     cat.image_url || '/images/samples/necklace-1.svg',
@@ -181,7 +181,7 @@ export default function AdminCategoriesPage() {
                   className="w-full h-full object-cover"
                 />
                 <span
-                  className={`absolute top-2.5 right-2.5 px-2.5 py-0.5 text-xs font-medium rounded ${
+                  className={`hidden sm:inline-block absolute top-2.5 right-2.5 px-2.5 py-0.5 text-xs font-medium rounded ${
                     cat.is_active
                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                       : 'bg-neutral-100 text-neutral-600 border border-neutral-300'
@@ -191,16 +191,25 @@ export default function AdminCategoriesPage() {
                 </span>
               </div>
 
-              <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div className="p-3.5 sm:p-4 flex-1 min-w-0 flex flex-col justify-between gap-2.5 sm:gap-3">
                 <div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="font-serif text-xl font-semibold text-[#252525]">
+                  <div className="flex items-start sm:items-baseline justify-between gap-2">
+                    <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#252525] truncate">
                       {cat.name}
                     </h3>
-                    <span className="text-xs text-[#777777]">
-                      {cat.product_count} item{cat.product_count === 1 ? '' : 's'}
+                    <span
+                      className={`sm:hidden shrink-0 px-2 py-0.5 text-[11px] font-medium rounded ${
+                        cat.is_active
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-neutral-100 text-neutral-600 border border-neutral-300'
+                      }`}
+                    >
+                      {cat.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
+                  <p className="text-[11px] sm:text-xs text-[#9A742E] mt-0.5">
+                    {cat.product_count} item{cat.product_count === 1 ? '' : 's'}
+                  </p>
                   {cat.description && (
                     <p className="text-xs text-[#777777] mt-1 line-clamp-2">
                       {cat.description}
@@ -212,22 +221,22 @@ export default function AdminCategoriesPage() {
                   <button
                     type="button"
                     onClick={() => handleToggleActive(cat)}
-                    className="px-3 py-1.5 text-xs font-medium border border-[#E5D2A5] rounded-lg hover:bg-[#F8F5EF] cursor-pointer"
+                    className="min-h-[38px] px-3 py-1.5 text-xs font-medium border border-[#E5D2A5] rounded-lg hover:bg-[#F8F5EF] cursor-pointer"
                   >
                     {cat.is_active ? 'Deactivate' : 'Activate'}
                   </button>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => openEdit(cat)}
-                      className="px-3 py-1.5 inline-flex items-center gap-1 text-xs font-medium border border-[#E5D2A5] rounded-lg hover:border-[#C6A15B] cursor-pointer"
+                      className="min-h-[38px] px-3 py-1.5 inline-flex items-center gap-1 text-xs font-medium border border-[#E5D2A5] rounded-lg hover:border-[#C6A15B] cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" /> Edit
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(cat)}
-                      className="p-1.5 text-red-600 border border-red-200 rounded-lg hover:bg-red-50 cursor-pointer"
+                      className="min-h-[38px] min-w-[38px] p-2 inline-flex items-center justify-center text-red-600 border border-red-200 rounded-lg hover:bg-red-50 cursor-pointer"
                       aria-label={`Delete ${cat.name}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -242,8 +251,8 @@ export default function AdminCategoriesPage() {
 
       {/* Create/Edit Category Modal */}
       {formOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div className="bg-white rounded-2xl border border-[#E5D2A5]/60 max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50">
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-[#E5D2A5]/60 max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6">
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#E5D2A5]/50">
               <h2 className="font-serif text-2xl font-semibold text-[#252525]">
                 {form.id ? 'Edit Category' : 'Add Category'}
@@ -275,7 +284,7 @@ export default function AdminCategoriesPage() {
                   value={form.name}
                   onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                   placeholder="e.g. Mangalsutras"
-                  className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                  className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
                 />
               </div>
 
@@ -287,7 +296,7 @@ export default function AdminCategoriesPage() {
                   rows={3}
                   value={form.description}
                   onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-                  className="w-full px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                  className="w-full px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
                 />
               </div>
 
@@ -306,10 +315,10 @@ export default function AdminCategoriesPage() {
                         image_public_id: '',
                       }))
                     }
-                    placeholder="Image URL or upload to Cloudinary"
-                    className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+                    placeholder="Image URL or upload"
+                    className="flex-1 min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
                   />
-                  <label className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 bg-[#F8F5EF] border border-[#C6A15B] text-xs font-medium rounded-lg cursor-pointer">
+                  <label className="min-h-[44px] px-4 py-2 inline-flex items-center justify-center gap-1.5 bg-[#F8F5EF] border border-[#C6A15B] text-xs font-medium rounded-lg cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
                     {uploading ? 'Uploading...' : 'Upload'}
                     <input
@@ -333,18 +342,18 @@ export default function AdminCategoriesPage() {
                 <span>Category Active (visible on storefront)</span>
               </label>
 
-              <div className="flex justify-end gap-2.5 pt-3 border-t border-[#E5D2A5]/40">
+              <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-3 border-t border-[#E5D2A5]/40">
                 <button
                   type="button"
                   onClick={() => setFormOpen(false)}
-                  className="min-h-[42px] px-4 py-2 border border-[#E5D2A5] text-sm rounded-lg cursor-pointer"
+                  className="min-h-[44px] w-full sm:w-auto px-4 py-2 border border-[#E5D2A5] text-sm rounded-lg cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving || uploading}
-                  className="min-h-[42px] px-5 py-2 bg-[#252525] text-white text-sm font-medium rounded-lg hover:bg-[#3a3a3a] disabled:opacity-60 cursor-pointer"
+                  className="min-h-[44px] w-full sm:w-auto px-5 py-2 bg-[#252525] text-white text-sm font-medium rounded-lg hover:bg-[#3a3a3a] disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Saving...' : 'Save Category'}
                 </button>

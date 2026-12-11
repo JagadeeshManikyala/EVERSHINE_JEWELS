@@ -1,6 +1,6 @@
 # EVERSHINE JEWELS
 
-Production-ready gold jewellery catalogue, WhatsApp enquiry storefront, and admin management system built with **React + Vite + Tailwind CSS**, **FastAPI + SQLAlchemy + Alembic**, **Neon Serverless PostgreSQL**, **Cloudinary**, and **single-project Vercel deployment**.
+Production-ready gold jewellery catalogue, WhatsApp enquiry storefront, and admin management system built with **React + Vite + Tailwind CSS**, **FastAPI + SQLAlchemy + Alembic**, **Neon Serverless PostgreSQL**, **Neon S3 Object Storage**, and **single-project Vercel deployment**.
 
 > **Catalogue & WhatsApp Enquiry Model:** No online payment gateways or checkout carts are implemented. All customer enquiries route cleanly through WhatsApp Click-to-Chat (`https://wa.me/...`).
 
@@ -18,7 +18,7 @@ evershine-jewels/
 │   │   ├── pages/             # Home, Shop, ProductDetails, About, Contact, Admin/*
 │   │   ├── services/          # Axios client, API service, whatsappService.js
 │   │   ├── styles/            # Luxury gold/ivory Tailwind theme
-│   │   └── utils/             # INR, weight, and Cloudinary image optimization helpers
+│   │   └── utils/             # INR and weight formatting helpers
 │   └── tests/                 # Node unit tests for whatsappService.js
 ├── api/
 │   ├── index.py               # Vercel Python Function ASGI entrypoint
@@ -28,9 +28,9 @@ evershine-jewels/
 │       ├── database/          # SQLAlchemy engine (NullPool on Vercel/Neon pooler) & session
 │       ├── middleware/        # Admin JWT auth dependency (cookie + Bearer fallback)
 │       ├── models/            # Admin, Category, Product, ProductImage, WebsiteSettings
-│       ├── routers/           # Health, Auth, Categories, Products, Settings, Admin
+│       ├── routers/           # Health, Auth, Categories, Products, Settings, Admin, Media Proxy
 │       ├── schemas/           # Pydantic v2 request/response schemas
-│       ├── services/          # Business logic & Cloudinary validation/upload/delete
+│       ├── services/          # Business logic & Neon S3 image upload/proxy/deletion
 │       └── scripts/           # create_admin.py & seed_data.py
 ├── alembic/                   # Alembic database migrations (Neon PostgreSQL)
 ├── tests/                     # FastAPI Pytest suite
@@ -49,14 +49,17 @@ Copy `.env.example` to `.env` locally (never commit `.env`), or configure these 
 | Variable | Description |
 | :--- | :--- |
 | `ENVIRONMENT` | `development` locally, `production` on Vercel |
-| `DATABASE_URL` | Neon Serverless PostgreSQL URL (use the pooled `-pooler` string for Vercel) or `sqlite:///./evershine_local.db` for quick local preview |
+| `DATABASE_URL` | PostgreSQL connection URL: use the Neon `-pooler` string or the Supabase IPv4 **Transaction Pooler** (`*.pooler.supabase.com:6543`) for Vercel (URL-encode special characters like `@` as `%40`) |
 | `JWT_SECRET_KEY` | Strong random secret (e.g. `python -c "import secrets; print(secrets.token_urlsafe(48))"`) |
 | `JWT_ALGORITHM` | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Session expiry in minutes (default `720`) |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret (backend-only; never exposed in `VITE_*` variables) |
-| `CLOUDINARY_UPLOAD_FOLDER` | Target folder in Cloudinary (e.g. `evershine-jewels`) |
+| `AWS_ENDPOINT_URL_S3` | Neon Object Storage S3 endpoint URL |
+| `AWS_ACCESS_KEY_ID` | Neon Storage credential key ID (`nak_live_...`) |
+| `AWS_SECRET_ACCESS_KEY` | Neon Storage secret key (`nsk_live_...`, server-side only) |
+| `AWS_REGION` | Neon Storage region (e.g. `ap-southeast-1`) |
+| `S3_BUCKET_NAME` | Target Neon Storage bucket name (e.g. `images`) |
+| `S3_UPLOAD_FOLDER` | Object key prefix inside the bucket (e.g. `evershine-jewels`) |
+| `S3_PUBLIC_ACCESS` | `false` to serve via cached `/api/media/*` proxy for private buckets, or `true` for `public_read` buckets |
 | `FRONTEND_URL` | Production site URL (e.g. `https://your-domain.vercel.app`) |
 
 ---
@@ -65,7 +68,7 @@ Copy `.env.example` to `.env` locally (never commit `.env`), or configure these 
 
 Use the project virtual environment (`.venv`) so Windows uses the exact installed packages rather than a different global Python version on `PATH`.
 
-1. Create `.env` from `.env.example` and set `DATABASE_URL` and `JWT_SECRET_KEY`.
+1. Create `.env` from `.env.example` and set `DATABASE_URL`, `JWT_SECRET_KEY`, and your Neon S3 variables.
 2. Run Alembic migrations:
 
 ```powershell
@@ -90,7 +93,7 @@ Use the project virtual environment (`.venv`) so Windows uses the exact installe
 
 ## Local Development (Windows PowerShell)
 
-A project virtual environment `.venv` is already configured with all backend dependencies. Always run commands through `.venv` (or activate it first with `.\.venv\Scripts\Activate.ps1`):
+A project virtual environment `.venv` is already configured with all backend dependencies. Run commands through `.venv`:
 
 ### 1. Backend (FastAPI on port `8000`)
 
@@ -138,8 +141,7 @@ This repository deploys **both** the React/Vite storefront and FastAPI backend i
    - `buildCommand`: `cd frontend && npm install && npm run build` (`outputDirectory`: `frontend/dist`)
    - Python Serverless Function at `/api/index.py` (using root `requirements.txt` and `.python-version` `3.12`)
    - Rewrites `/api/(.*)` to `/api/index.py` and all SPA routes (`/collections`, `/products/:id`, `/admin/*`) to `/index.html`.
-5. Run `alembic upgrade head`, `seed_data`, and `create_admin` once pointing `DATABASE_URL` to your Neon production database.
-6. Verify live endpoints:
+5. Verify live endpoints:
    - Storefront: `https://your-domain.vercel.app/`
    - Admin Panel: `https://your-domain.vercel.app/admin`
    - API Health: `https://your-domain.vercel.app/api/health`

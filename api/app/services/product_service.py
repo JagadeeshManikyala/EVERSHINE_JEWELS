@@ -19,7 +19,7 @@ from api.app.schemas.product import (
     ProductUpdate,
     ReorderImagesRequest,
 )
-from api.app.services.image_service import delete_cloudinary_asset
+from api.app.services.image_service import delete_storage_asset
 
 
 def serialize_public_product(product: Product) -> ProductPublicResponse:
@@ -88,6 +88,7 @@ def _apply_product_filters(
     search: str | None = None,
     category: str | None = None,
     category_id: int | None = None,
+    ids: list[int] | None = None,
     purity: str | None = None,
     featured: bool | None = None,
     new_arrival: bool | None = None,
@@ -101,6 +102,9 @@ def _apply_product_filters(
         )
     elif is_published is not None:
         stmt = stmt.where(Product.is_published.is_(is_published))
+
+    if ids:
+        stmt = stmt.where(Product.id.in_(ids))
 
     if search and search.strip():
         pattern = f"%{search.strip()}%"
@@ -147,6 +151,7 @@ def list_products(
     search: str | None = None,
     category: str | None = None,
     category_id: int | None = None,
+    ids: list[int] | None = None,
     purity: str | None = None,
     featured: bool | None = None,
     new_arrival: bool | None = None,
@@ -164,6 +169,7 @@ def list_products(
         search=search,
         category=category,
         category_id=category_id,
+        ids=ids,
         purity=purity,
         featured=featured,
         new_arrival=new_arrival,
@@ -205,6 +211,10 @@ def list_products(
         .limit(page_size)
     )
     products = db.scalars(items_stmt).unique().all()
+
+    if ids:
+        order_index = {pid: idx for idx, pid in enumerate(ids)}
+        products = sorted(products, key=lambda p: order_index.get(p.id, len(ids)))
 
     serializer = serialize_public_product if public_only else serialize_admin_product
     return {
@@ -414,14 +424,14 @@ def update_product(
 
     db.commit()
     for pid in removed_public_ids:
-        delete_cloudinary_asset(pid)
+        delete_storage_asset(pid)
 
     updated = get_product_or_404(db, product_id, public_only=False)
     return serialize_admin_product(updated)
 
 
 def delete_product(db: Session, product_id: int) -> None:
-    """Delete a product permanently and remove its images from Cloudinary."""
+    """Delete a product permanently and remove its images from storage."""
     product = get_product_or_404(db, product_id, public_only=False)
     public_ids = [img.public_id for img in product.images if img.public_id]
 
@@ -429,7 +439,7 @@ def delete_product(db: Session, product_id: int) -> None:
     db.commit()
 
     for pid in public_ids:
-        delete_cloudinary_asset(pid)
+        delete_storage_asset(pid)
 
 
 def delete_product_image(db: Session, image_id: int) -> None:
@@ -458,7 +468,7 @@ def delete_product_image(db: Session, image_id: int) -> None:
             replacement.is_primary = True
 
     db.commit()
-    delete_cloudinary_asset(public_id)
+    delete_storage_asset(public_id)
 
 
 def reorder_product_images(

@@ -1,4 +1,4 @@
-"""Protected admin endpoints for dashboard, catalog management, and Cloudinary uploads."""
+"""Protected admin endpoints for dashboard, catalog management, and Neon S3 image uploads."""
 
 from typing import Literal
 
@@ -104,7 +104,7 @@ async def upload_image(
     db: Session = Depends(get_db),
     _: Admin = Depends(get_current_admin),
 ):
-    """Validate and upload an image to Cloudinary via the backend."""
+    """Validate and upload an image to Neon Object Storage (S3) via the backend."""
     if product_id is not None:
         product = db.get(Product, product_id)
         if not product:
@@ -153,13 +153,13 @@ async def upload_image(
 
 @router.delete("/images/{image_id}", response_model=MessageResponse)
 def delete_image(image_id: int, db: Session = Depends(get_db)):
-    """Delete a product image record and remove its asset from Cloudinary."""
+    """Delete a product image record and remove its object from Neon S3 storage."""
     product_service.delete_product_image(db, image_id)
     return MessageResponse(message="Image deleted successfully.")
 
 
 @router.post("/images/destroy", response_model=MessageResponse)
 def destroy_unattached_image(payload: DestroyAssetRequest):
-    """Delete an unattached Cloudinary upload by public_id (e.g. cancelled modal)."""
-    image_service.delete_cloudinary_asset(payload.public_id)
-    return MessageResponse(message="Cloudinary asset cleanup completed.")
+    """Delete an unattached Neon S3 object by key (e.g. cancelled modal)."""
+    image_service.delete_storage_asset(payload.public_id)
+    return MessageResponse(message="Storage asset cleanup completed.")

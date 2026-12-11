@@ -14,8 +14,27 @@ class Base(DeclarativeBase):
     """Base declarative class for all ORM models."""
 
 
+def is_transaction_pooler(url: str) -> bool:
+    """Detect Supabase Transaction Pooler (port 6543) or pgbouncer transaction mode."""
+    return ":6543/" in url or "pgbouncer=true" in url.lower()
+
+
+def is_serverless_pooler(url: str) -> bool:
+    """Detect pooled serverless PostgreSQL endpoints (Neon -pooler or Supabase Supavisor)."""
+    return "-pooler" in url or "pooler.supabase.com" in url or ":6543/" in url
+
+
+def get_pg_connect_args(url: str) -> dict:
+    """Return psycopg3 connect arguments tuned for Neon and Supabase poolers."""
+    args: dict = {"connect_timeout": 10}
+    if is_transaction_pooler(url):
+        # Supavisor transaction mode rotates backend connections per transaction.
+        args["prepare_threshold"] = None
+    return args
+
+
 def build_engine(database_url: str | None = None) -> Engine:
-    """Create a SQLAlchemy engine tuned for Neon Serverless PostgreSQL or local SQLite."""
+    """Create a SQLAlchemy engine tuned for Neon/Supabase PostgreSQL or local SQLite."""
     settings = get_settings()
     url = database_url or settings.effective_database_url
     if not url:
@@ -30,13 +49,16 @@ def build_engine(database_url: str | None = None) -> Engine:
             future=True,
         )
 
-    # On Vercel serverless functions or Neon PgBouncer (-pooler), NullPool avoids
-    # holding idle TCP sockets across frozen function invocations.
-    if settings.is_vercel or "-pooler" in url:
+    connect_args = get_pg_connect_args(url)
+
+    # On Vercel serverless functions or external poolers (Neon -pooler / Supabase Supavisor),
+    # NullPool avoids holding idle TCP sockets across frozen invocations.
+    if settings.is_vercel or is_serverless_pooler(url):
         return create_engine(
             url,
             poolclass=NullPool,
             pool_pre_ping=True,
+            connect_args=connect_args,
             future=True,
         )
 
@@ -47,6 +69,7 @@ def build_engine(database_url: str | None = None) -> Engine:
         pool_timeout=30,
         pool_recycle=300,
         pool_pre_ping=True,
+        connect_args=connect_args,
         future=True,
     )
 

@@ -242,15 +242,15 @@ export default function ShopPage() {
       </div>
 
       {/* Search & Controls Bar */}
-      <div className="flex flex-col md:flex-row gap-3 mb-6 sm:mb-8">
+      <div className="flex flex-col md:flex-row gap-3 mb-4 sm:mb-6">
         <form onSubmit={handleSearchSubmit} className="relative flex-1">
           <Search className="w-4 h-4 text-[#777777] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by jewellery name or code (e.g. EJ001)..."
-            className="w-full min-h-[46px] pl-10 pr-20 py-2.5 bg-white border border-[#E5D2A5] rounded-lg text-sm text-[#252525] placeholder:text-[#777777] focus:outline-none focus:border-[#C6A15B]"
+            placeholder="Search name or code..."
+            className="w-full min-h-[48px] pl-10 pr-28 py-2.5 bg-white border border-[#E5D2A5] rounded-xl sm:rounded-lg text-base sm:text-sm text-[#252525] placeholder:text-[#777777] focus:outline-none focus:border-[#C6A15B]"
           />
           {searchInput && (
             <button
@@ -260,14 +260,14 @@ export default function ShopPage() {
                 updateParams({ search: '' })
               }}
               aria-label="Clear search"
-              className="absolute right-16 top-1/2 -translate-y-1/2 p-1.5 text-[#777777] hover:text-[#252525] cursor-pointer"
+              className="absolute right-20 top-1/2 -translate-y-1/2 p-2 text-[#777777] hover:text-[#252525] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
           )}
           <button
             type="submit"
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[36px] px-3.5 text-xs font-medium bg-[#252525] text-white rounded-md hover:bg-[#3a3a3a] transition-colors cursor-pointer"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[38px] px-3.5 text-xs font-medium bg-[#252525] text-white rounded-lg sm:rounded-md hover:bg-[#3a3a3a] transition-colors cursor-pointer"
           >
             Search
           </button>
@@ -278,7 +278,7 @@ export default function ShopPage() {
           <button
             type="button"
             onClick={() => setMobileFilterOpen(true)}
-            className="lg:hidden flex-1 sm:flex-none min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-[#E5D2A5] rounded-lg text-sm font-medium text-[#252525] hover:border-[#C6A15B] cursor-pointer"
+            className="lg:hidden flex-1 sm:flex-none min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-white border border-[#E5D2A5] rounded-xl text-sm font-medium text-[#252525] hover:border-[#C6A15B] cursor-pointer"
           >
             <SlidersHorizontal className="w-4 h-4 text-[#C6A15B]" />
             Filters
@@ -294,7 +294,7 @@ export default function ShopPage() {
             aria-label="Sort products"
             value={activeSort}
             onChange={(e) => updateParams({ sort: e.target.value })}
-            className="flex-1 sm:flex-none min-h-[46px] px-3.5 py-2.5 bg-white border border-[#E5D2A5] rounded-lg text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B] cursor-pointer"
+            className="flex-1 sm:flex-none min-h-[48px] px-3.5 py-2.5 bg-white border border-[#E5D2A5] rounded-xl sm:rounded-lg text-base sm:text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B] cursor-pointer"
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -304,6 +304,44 @@ export default function ShopPage() {
           </select>
         </div>
       </div>
+
+      {/* Mobile 1-Tap Horizontal Category Pills */}
+      {categories.length > 0 && (
+        <div className="lg:hidden -mx-4 px-4 pb-4 overflow-x-auto">
+          <div className="flex items-center gap-2 w-max">
+            <button
+              type="button"
+              onClick={() => updateParams({ category: '' })}
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
+                !activeCategory
+                  ? 'bg-[#252525] text-white border-[#252525]'
+                  : 'bg-white text-[#252525] border-[#E5D2A5]'
+              }`}
+            >
+              All
+            </button>
+            {categories.map((cat) => {
+              const selected =
+                activeCategory.toLowerCase() === cat.slug.toLowerCase() ||
+                activeCategory === String(cat.id)
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => updateParams({ category: cat.slug })}
+                  className={`min-h-[38px] px-3.5 py-1.5 rounded-full text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer ${
+                    selected
+                      ? 'bg-[#252525] text-white border-[#252525]'
+                      : 'bg-white text-[#252525] border-[#E5D2A5]'
+                  }`}
+                >
+                  {cat.name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Main Content Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

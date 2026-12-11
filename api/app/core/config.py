@@ -39,10 +39,13 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
     AUTH_COOKIE_NAME: str = "evershine_admin_token"
 
-    CLOUDINARY_CLOUD_NAME: str = ""
-    CLOUDINARY_API_KEY: str = ""
-    CLOUDINARY_API_SECRET: str = ""
-    CLOUDINARY_UPLOAD_FOLDER: str = "evershine-jewels"
+    AWS_ENDPOINT_URL_S3: str = ""
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
+    AWS_REGION: str = "ap-southeast-1"
+    S3_BUCKET_NAME: str = "images"
+    S3_UPLOAD_FOLDER: str = "evershine-jewels"
+    S3_PUBLIC_ACCESS: bool = False
 
     FRONTEND_URL: str = "http://localhost:5173"
 
@@ -75,17 +78,22 @@ class Settings(BaseSettings):
                 if cleaned:
                     origins.append(cleaned)
         if not self.is_production:
-            for local in ("http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"):
+            for local in (
+                "http://localhost:5173",
+                "http://127.0.0.1:5173",
+                "http://localhost:3000",
+            ):
                 if local not in origins:
                     origins.append(local)
         return origins
 
     @property
-    def cloudinary_configured(self) -> bool:
+    def s3_configured(self) -> bool:
         return bool(
-            self.CLOUDINARY_CLOUD_NAME
-            and self.CLOUDINARY_API_KEY
-            and self.CLOUDINARY_API_SECRET
+            self.AWS_ENDPOINT_URL_S3
+            and self.AWS_ACCESS_KEY_ID
+            and self.AWS_SECRET_ACCESS_KEY
+            and self.S3_BUCKET_NAME
         )
 
 

@@ -192,19 +192,37 @@ def seed_database() -> None:
             settings_row = WebsiteSettings(
                 id=1,
                 business_name="EVERSHINE JEWELS",
-                logo_url="",
+                tagline="Fine Gold Jewellery",
+                established_year="2020",
+                logo_url="/images/evershine-logo.png",
+                favicon_url="/images/evershine-logo.png",
                 whatsapp_number="910000000000",
                 contact_number="+91 00000 00000 (Sample — Update in Admin)",
                 address="Sample Showroom Address — Configure in Admin Settings",
+                opening_time="10:30",
+                closing_time="20:00",
+                working_days="Mon – Sat",
+                weekly_holiday="Sunday",
                 business_hours="Mon – Sat: 10:30 AM – 8:00 PM (Sample)",
+                primary_color="#C6A15B",
+                secondary_color="#E5D2A5",
                 instagram_url="",
                 facebook_url="",
+                youtube_url="",
+                pinterest_url="",
                 google_maps_url="",
                 homepage_banner_title="Elegance That Lasts Forever",
                 homepage_banner_description=(
                     "Discover timeless gold jewellery crafted to make every moment special."
                 ),
                 homepage_banner_image_url="/images/samples/hero-banner.jpg",
+                homepage_banner_button_text="Explore Collection",
+                homepage_banner_button_link="/collections",
+                promo_section_title="Looking for Custom Weights or Today’s Gold Quotation?",
+                promo_section_description=(
+                    "Connect directly with our showroom team on WhatsApp for design close-ups, "
+                    "pricing details, and personalised bridal appointments."
+                ),
                 about_title="Crafted in Pure Gold, Inspired by Heritage",
                 about_story=(
                     "EVERSHINE JEWELS celebrates the enduring beauty of Indian gold artistry. "
@@ -212,6 +230,13 @@ def seed_database() -> None:
                     "certified purity, and personal service tailored to your milestones. "
                     "(Sample brand story — update anytime from the Admin Settings panel.)"
                 ),
+                website_title="EVERSHINE JEWELS | Timeless Gold Jewellery",
+                meta_description=(
+                    "Discover timeless gold jewellery crafted to make every moment special. "
+                    "Explore curated necklaces, earrings, bangles, rings, chains, and pendants "
+                    "at EVERSHINE JEWELS."
+                ),
+                search_engine_indexing=True,
             )
             db.add(settings_row)
             db.flush()

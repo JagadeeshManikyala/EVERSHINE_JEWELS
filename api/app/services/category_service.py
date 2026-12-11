@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from api.app.models.category import Category
 from api.app.models.product import Product
 from api.app.schemas.category import CategoryCreate, CategoryUpdate
-from api.app.services.image_service import delete_cloudinary_asset
+from api.app.services.image_service import delete_storage_asset
 from api.app.utils.slugify import slugify
 
 
@@ -170,7 +170,7 @@ def update_category(db: Session, category_id: int, payload: CategoryUpdate) -> d
         and old_public_id
         and old_public_id != category.image_public_id
     ):
-        delete_cloudinary_asset(old_public_id)
+        delete_storage_asset(old_public_id)
 
     return get_category_or_404(db, category.id, published_count_only=False)
 
@@ -199,4 +199,4 @@ def delete_category(db: Session, category_id: int) -> None:
     public_id = category.image_public_id
     db.delete(category)
     db.commit()
-    delete_cloudinary_asset(public_id)
+    delete_storage_asset(public_id)

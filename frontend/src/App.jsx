@@ -31,6 +31,7 @@ export default function App() {
             </Route>
 
             {/* Admin Login */}
+            <Route path="/login" element={<AdminLoginPage />} />
             <Route path="/admin/login" element={<AdminLoginPage />} />
 
             {/* Protected Admin Panel */}

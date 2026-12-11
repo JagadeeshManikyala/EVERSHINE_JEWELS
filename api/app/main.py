@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from api.app.core.config import get_settings
-from api.app.routers import admin, auth, categories, health, products, settings
+from api.app.routers import admin, auth, categories, health, media, products, settings
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,7 @@ def create_app() -> FastAPI:
     application.include_router(products.router)
     application.include_router(settings.router)
     application.include_router(admin.router)
+    application.include_router(media.router)
 
     return application
 

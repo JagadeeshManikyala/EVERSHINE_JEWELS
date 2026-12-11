@@ -13,7 +13,7 @@ const AuthContext = createContext({
 
 export function AuthProvider({ children }) {
   const { pathname } = useLocation()
-  const isAdminRoute = pathname.startsWith('/admin')
+  const isAdminRoute = pathname.startsWith('/admin') || pathname === '/login'
   const [admin, setAdmin] = useState(null)
   const [checked, setChecked] = useState(false)
   const [loading, setLoading] = useState(isAdminRoute)

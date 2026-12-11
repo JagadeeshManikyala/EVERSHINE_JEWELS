@@ -40,6 +40,7 @@ export default function Header() {
             <BrandMark
               logoUrl={settings?.logo_url}
               businessName={settings?.business_name || 'EVERSHINE JEWELS'}
+              tagline={settings?.tagline}
             />
           </Link>
 
@@ -53,7 +54,7 @@ export default function Header() {
                 className={({ isActive }) =>
                   `text-sm tracking-[0.06em] uppercase transition-colors py-1 border-b-2 ${
                     isActive
-                      ? 'text-[#252525] font-medium border-[#C6A15B]'
+                      ? 'text-[#252525] font-medium border-[var(--color-gold-primary)]'
                       : 'text-[#777777] hover:text-[#252525] border-transparent'
                   }`
                 }
@@ -107,6 +108,7 @@ export default function Header() {
                 <BrandMark
                   logoUrl={settings?.logo_url}
                   businessName={settings?.business_name || 'EVERSHINE JEWELS'}
+                  tagline={settings?.tagline}
                   compact
                 />
                 <button

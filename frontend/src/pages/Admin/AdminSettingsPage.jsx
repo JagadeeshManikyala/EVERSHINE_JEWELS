@@ -1,405 +1,531 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, Upload } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Info,
+  Lightbulb,
+  Loader2,
+  Mail,
+  MessageCircle,
+  Phone,
+  RotateCcw,
+  Save,
+  Sparkles,
+} from 'lucide-react'
 import { useSettings } from '../../contexts/SettingsContext'
 import { adminApi, storefrontApi } from '../../services/jewelleryService'
 import { getApiErrorMessage } from '../../services/api'
-import { optimizeImageUrl } from '../../utils/formatters'
 import { sanitizeWhatsAppNumber } from '../../services/whatsappService'
+import {
+  composeBusinessHoursString,
+  isTabDirty,
+  normalizeSettingsToForm,
+  pickTabPayload,
+  SETTINGS_TABS,
+  validateTabForm,
+} from '../../components/admin/settings/settingsConfig'
+import {
+  AppearanceTab,
+  ContactTab,
+  GeneralTab,
+  LocationHoursTab,
+} from '../../components/admin/settings/SettingsCoreTabs'
 
 export default function AdminSettingsPage() {
   const { refreshSettings } = useSettings()
-  const [form, setForm] = useState({
-    business_name: '',
-    logo_url: '',
-    logo_public_id: '',
-    whatsapp_number: '',
-    contact_number: '',
-    address: '',
-    business_hours: '',
-    instagram_url: '',
-    facebook_url: '',
-    google_maps_url: '',
-    homepage_banner_title: '',
-    homepage_banner_description: '',
-    homepage_banner_image_url: '',
-    homepage_banner_public_id: '',
-    about_title: '',
-    about_story: '',
-  })
+  const [activeTab, setActiveTab] = useState('general')
+  const [form, setForm] = useState(() => normalizeSettingsToForm())
+  const [savedForm, setSavedForm] = useState(() => normalizeSettingsToForm())
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploadingKey, setUploadingKey] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [pendingTab, setPendingTab] = useState('')
 
   useEffect(() => {
+    let active = true
     storefrontApi
       .getSettings()
       .then((data) => {
-        setForm({
-          business_name: data.business_name || '',
-          logo_url: data.logo_url || '',
-          logo_public_id: data.logo_public_id || '',
-          whatsapp_number: data.whatsapp_number || '',
-          contact_number: data.contact_number || '',
-          address: data.address || '',
-          business_hours: data.business_hours || '',
-          instagram_url: data.instagram_url || '',
-          facebook_url: data.facebook_url || '',
-          google_maps_url: data.google_maps_url || '',
-          homepage_banner_title: data.homepage_banner_title || '',
-          homepage_banner_description: data.homepage_banner_description || '',
-          homepage_banner_image_url: data.homepage_banner_image_url || '',
-          homepage_banner_public_id: data.homepage_banner_public_id || '',
-          about_title: data.about_title || '',
-          about_story: data.about_story || '',
-        })
+        if (!active) return
+        const normalized = normalizeSettingsToForm(data)
+        setForm(normalized)
+        setSavedForm(normalized)
       })
-      .catch((err) => setError(getApiErrorMessage(err, 'Unable to load settings.')))
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        if (active) {
+          setError(getApiErrorMessage(err, 'Unable to load website settings.'))
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [])
 
-  const handleUpload = async (fieldPrefix, file) => {
+  const dirtyCurrentTab = useMemo(
+    () => isTabDirty(form, savedForm, activeTab),
+    [form, savedForm, activeTab]
+  )
+
+  useEffect(() => {
+    if (!dirtyCurrentTab) return undefined
+    const handleBeforeUnload = (e) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [dirtyCurrentTab])
+
+  const handleFieldChange = useCallback((field, value) => {
+    setError('')
+    setSuccess('')
+    setForm((prev) => ({ ...prev, [field]: value }))
+  }, [])
+
+  const handleUpload = useCallback(async (fieldPrefix, file) => {
     if (!file) return
     setError('')
+    setSuccess('')
     setUploadingKey(fieldPrefix)
     try {
-      const uploaded = await adminApi.uploadImage(file, { folder: 'branding' })
+      const folder = fieldPrefix === 'homepage_banner' ? 'banners' : 'branding'
+      const uploaded = await adminApi.uploadImage(file, { folder })
       setForm((prev) => ({
         ...prev,
         [`${fieldPrefix}_url`]: uploaded.image_url,
         [`${fieldPrefix}_public_id`]: uploaded.public_id,
       }))
+      setSuccess('Image uploaded cleanly. Click Save Changes to publish it.')
     } catch (err) {
       setError(getApiErrorMessage(err, 'Failed to upload image.'))
     } finally {
       setUploadingKey('')
     }
-  }
+  }, [])
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  const saveActiveTab = async () => {
     setError('')
     setSuccess('')
-    if (!form.business_name.trim()) {
-      setError('Business name is required.')
-      return
+
+    const validationError = validateTabForm(form, activeTab)
+    if (validationError) {
+      setError(validationError)
+      return false
     }
+
+    const payload = pickTabPayload(form, activeTab)
+    if (activeTab === 'location') {
+      const composed = composeBusinessHoursString(form)
+      if (composed) {
+        payload.business_hours = composed
+      }
+    }
+
     setSaving(true)
     try {
-      await adminApi.updateSettings(form)
+      const updated = await adminApi.updateSettings(payload)
+      const normalized = normalizeSettingsToForm(updated)
+      setSavedForm(normalized)
+      setForm((prev) => ({
+        ...prev,
+        ...Object.fromEntries(
+          (SETTINGS_TABS.find((t) => t.id === activeTab)?.fields || []).map((k) => [
+            k,
+            normalized[k],
+          ])
+        ),
+        business_hours: normalized.business_hours,
+      }))
       await refreshSettings()
-      setSuccess('Website settings updated and published to storefront.')
+      const tabLabel = SETTINGS_TABS.find((t) => t.id === activeTab)?.label || 'Settings'
+      setSuccess(`${tabLabel} saved and published to your storefront.`)
+      return true
     } catch (err) {
       setError(getApiErrorMessage(err, 'Failed to save website settings.'))
+      return false
     } finally {
       setSaving(false)
     }
   }
 
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    await saveActiveTab()
+  }
+
+  const resetActiveTabFields = (tabId) => {
+    const fields = SETTINGS_TABS.find((t) => t.id === tabId)?.fields || []
+    setForm((prev) => {
+      const next = { ...prev }
+      for (const field of fields) {
+        next[field] = savedForm[field]
+      }
+      return next
+    })
+  }
+
+  const handleReset = () => {
+    setError('')
+    resetActiveTabFields(activeTab)
+    setSuccess('Restored last saved values for this section.')
+  }
+
+  const handleTabSelect = (nextTabId) => {
+    if (nextTabId === activeTab) return
+    if (dirtyCurrentTab) {
+      setPendingTab(nextTabId)
+      return
+    }
+    setError('')
+    setSuccess('')
+    setActiveTab(nextTabId)
+  }
+
+  const handleDiscardAndSwitch = () => {
+    resetActiveTabFields(activeTab)
+    const target = pendingTab
+    setPendingTab('')
+    setError('')
+    setSuccess('')
+    setActiveTab(target)
+  }
+
+  const handleSaveAndSwitch = async () => {
+    const target = pendingTab
+    const ok = await saveActiveTab()
+    if (ok) {
+      setPendingTab('')
+      setActiveTab(target)
+    } else {
+      setPendingTab('')
+    }
+  }
+
+  const quickWhatsAppDigits = sanitizeWhatsAppNumber(savedForm.whatsapp_number)
+  const quickHoursDisplay =
+    savedForm.business_hours ||
+    composeBusinessHoursString(savedForm) ||
+    'Not configured yet'
+
   if (loading) {
     return (
-      <div className="bg-white border border-[#E5D2A5]/60 rounded-xl p-8 text-center text-sm text-[#777777]">
-        Loading website settings...
+      <div className="bg-white border border-[#E8DDC8] rounded-2xl p-10 text-center text-sm text-[#77716A] flex flex-col items-center gap-3">
+        <Loader2 className="w-6 h-6 text-[#C49A4A] animate-spin" />
+        <span>Loading website settings...</span>
       </div>
     )
   }
 
+  const currentTabMeta = SETTINGS_TABS.find((t) => t.id === activeTab)
+  const pendingTabMeta = SETTINGS_TABS.find((t) => t.id === pendingTab)
+
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs tracking-[0.2em] uppercase text-[#9A742E] mb-1">
-          Configuration
-        </p>
-        <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#252525]">
-          Website & Showroom Settings
-        </h1>
-        <p className="text-sm text-[#777777] mt-1">
-          Changes saved here immediately update your customer website, footer, contact page,
-          and WhatsApp enquiry destination.
-        </p>
+    <div className="space-y-5 sm:space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-semibold text-[#252525] leading-tight">
+          </h1>
+          <p className="text-xs sm:text-sm text-[#77716A] mt-0.5">
+          </p>
+        </div>
+        {dirtyCurrentTab && (
+          <span className="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-xs font-medium text-amber-800">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-600" />
+            Unsaved changes in {currentTabMeta?.shortLabel}
+          </span>
+        )}
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {error && (
-          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-        {success && (
-          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-sm text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{success}</span>
-          </div>
-        )}
-
-        {/* Branding & Contact */}
-        <div className="bg-white border border-[#E5D2A5]/60 rounded-xl p-5 sm:p-6 space-y-5">
-          <h2 className="font-serif text-xl font-semibold text-[#252525] border-b border-[#E5D2A5]/40 pb-3">
-            Business Identity & Contact
+      {/* Wide Luxury Jewellery Header Banner */}
+      <div className="relative rounded-2xl overflow-hidden border border-[#C49A4A]/40 shadow-sm min-h-[120px] sm:min-h-[144px] flex items-center bg-[#3A2711]">
+        <img
+          src="/images/samples/hero-banner.jpg"
+          alt="EVERSHINE JEWELS Gold Collection"
+          className="absolute inset-0 w-full h-full object-cover object-right sm:object-center"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(44,28,11,0.95) 0%, rgba(62,40,16,0.82) 48%, rgba(62,40,16,0.22) 100%)',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 px-5 py-6 sm:px-8 sm:py-7 max-w-xl">
+          <h2 className="font-serif text-2xl sm:text-4xl font-semibold text-white tracking-tight">
+            Website Settings
           </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Business Name *
-              </label>
-              <input
-                type="text"
-                required
-                value={form.business_name}
-                onChange={(e) => setForm((p) => ({ ...p, business_name: e.target.value }))}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                WhatsApp Number (with country code)
-              </label>
-              <input
-                type="text"
-                value={form.whatsapp_number}
-                onChange={(e) => setForm((p) => ({ ...p, whatsapp_number: e.target.value }))}
-                placeholder="e.g. 919876543210"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-              <p className="text-[11px] text-[#777777] mt-1">
-                Used for wa.me links:{' '}
-                <span className="font-mono">
-                  wa.me/{sanitizeWhatsAppNumber(form.whatsapp_number) || '...'}
-                </span>
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Contact Phone Number
-              </label>
-              <input
-                type="text"
-                value={form.contact_number}
-                onChange={(e) => setForm((p) => ({ ...p, contact_number: e.target.value }))}
-                placeholder="e.g. +91 98765 43210"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Business Timings
-              </label>
-              <input
-                type="text"
-                value={form.business_hours}
-                onChange={(e) => setForm((p) => ({ ...p, business_hours: e.target.value }))}
-                placeholder="e.g. Mon – Sat: 10:30 AM – 8:00 PM"
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-              Shop Address
-            </label>
-            <textarea
-              rows={2}
-              value={form.address}
-              onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-              className="w-full px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-              Brand Logo (Optional)
-            </label>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={form.logo_url}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, logo_url: e.target.value, logo_public_id: '' }))
-                }
-                placeholder="Logo image URL or upload"
-                className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-              <label className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 bg-[#F8F5EF] border border-[#C6A15B] text-xs font-medium rounded-lg cursor-pointer">
-                <Upload className="w-3.5 h-3.5" />
-                {uploadingKey === 'logo' ? 'Uploading...' : 'Upload Logo'}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/avif"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    handleUpload('logo', file)
-                  }}
-                  className="hidden"
-                />
-              </label>
-            </div>
-          </div>
+          <p className="text-xs sm:text-sm text-[#F5E8CE] mt-1">
+            Keep your website updated with the latest information
+          </p>
         </div>
+      </div>
 
-        {/* Social & Maps */}
-        <div className="bg-white border border-[#E5D2A5]/60 rounded-xl p-5 sm:p-6 space-y-4">
-          <h2 className="font-serif text-xl font-semibold text-[#252525] border-b border-[#E5D2A5]/40 pb-3">
-            Social Media & Location Links
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Instagram URL
-              </label>
-              <input
-                type="url"
-                value={form.instagram_url}
-                onChange={(e) => setForm((p) => ({ ...p, instagram_url: e.target.value }))}
-                placeholder="https://instagram.com/..."
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+      {/* Seven Horizontal Settings Navigation Tabs */}
+      <div
+        role="tablist"
+        aria-label="Website settings sections"
+        className="flex items-center gap-1.5 xl:gap-2 overflow-x-auto pb-1.5 -mx-4 px-4 sm:mx-0 sm:px-0"
+      >
+        {SETTINGS_TABS.map((tab) => {
+          const Icon = tab.icon
+          const isActive = tab.id === activeTab
+          const hasDirty = isTabDirty(form, savedForm, tab.id)
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => handleTabSelect(tab.id)}
+              className={`shrink-0 whitespace-nowrap min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gradient-to-r from-[#D5AC5C] to-[#B78B36] text-white border-[#B78B36] shadow-sm'
+                  : 'bg-[#FAF5EB] text-[#4A433B] border-[#E8DDC8] hover:border-[#C49A4A] hover:bg-white'
+              }`}
+            >
+              <Icon
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isActive ? 'text-white' : 'text-[#9A742E]'
+                }`}
+                strokeWidth={1.8}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Facebook URL
-              </label>
-              <input
-                type="url"
-                value={form.facebook_url}
-                onChange={(e) => setForm((p) => ({ ...p, facebook_url: e.target.value }))}
-                placeholder="https://facebook.com/..."
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Google Maps URL
-              </label>
-              <input
-                type="url"
-                value={form.google_maps_url}
-                onChange={(e) => setForm((p) => ({ ...p, google_maps_url: e.target.value }))}
-                placeholder="https://maps.google.com/..."
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Homepage Banner & About Story */}
-        <div className="bg-white border border-[#E5D2A5]/60 rounded-xl p-5 sm:p-6 space-y-5">
-          <h2 className="font-serif text-xl font-semibold text-[#252525] border-b border-[#E5D2A5]/40 pb-3">
-            Homepage Banner & Brand Story
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Homepage Banner Title
-              </label>
-              <input
-                type="text"
-                value={form.homepage_banner_title}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, homepage_banner_title: e.target.value }))
-                }
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Homepage Banner Description
-              </label>
-              <textarea
-                rows={2}
-                value={form.homepage_banner_description}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, homepage_banner_description: e.target.value }))
-                }
-                className="w-full px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                Homepage Banner Image
-              </label>
-              <div className="flex flex-col sm:flex-row gap-2 mb-3">
-                <input
-                  type="text"
-                  value={form.homepage_banner_image_url}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      homepage_banner_image_url: e.target.value,
-                      homepage_banner_public_id: '',
-                    }))
-                  }
-                  className="flex-1 min-h-[42px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-                />
-                <label className="min-h-[42px] px-4 py-2 inline-flex items-center justify-center gap-1.5 bg-[#F8F5EF] border border-[#C6A15B] text-xs font-medium rounded-lg cursor-pointer">
-                  <Upload className="w-3.5 h-3.5" />
-                  {uploadingKey === 'homepage_banner' ? 'Uploading...' : 'Upload Banner'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/avif"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0]
-                      e.target.value = ''
-                      handleUpload('homepage_banner', file)
-                    }}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-              {form.homepage_banner_image_url && (
-                <img
-                  src={optimizeImageUrl(form.homepage_banner_image_url, 800)}
-                  alt="Homepage banner preview"
-                  className="w-full max-w-md aspect-[16/9] object-cover rounded-lg border border-[#E5D2A5]"
+              <span>{tab.label}</span>
+              {hasDirty && (
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isActive ? 'bg-white' : 'bg-[#C49A4A]'
+                  }`}
+                  title="Unsaved changes"
                 />
               )}
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Feedback Notifications */}
+      {error && (
+        <div
+          role="alert"
+          className="p-3.5 sm:p-4 rounded-xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-700 flex items-start gap-2.5"
+        >
+          <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+      {success && (
+        <div
+          role="status"
+          className="p-3.5 sm:p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex items-center gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{success}</span>
+        </div>
+      )}
+
+      {/* Main Content + Quick Information Panel */}
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 xl:grid-cols-12 gap-5 sm:gap-6 items-start"
+      >
+        {/* Active Settings Tab Card */}
+        <div className="xl:col-span-8 bg-white border border-[#E8DDC8] rounded-2xl shadow-sm p-5 sm:p-7">
+          {activeTab === 'general' && (
+            <GeneralTab
+              form={form}
+              onChange={handleFieldChange}
+              uploadingKey={uploadingKey}
+              onUpload={handleUpload}
+              onError={setError}
+            />
+          )}
+          {activeTab === 'contact' && (
+            <ContactTab form={form} onChange={handleFieldChange} />
+          )}
+          {activeTab === 'location' && (
+            <LocationHoursTab form={form} onChange={handleFieldChange} />
+          )}
+          {activeTab === 'appearance' && (
+            <AppearanceTab
+              form={form}
+              onChange={handleFieldChange}
+              uploadingKey={uploadingKey}
+              onUpload={handleUpload}
+              onError={setError}
+            />
+          )}
+        </div>
+
+        {/* Right Side: Quick Information Panel & Save/Reset Actions */}
+        <aside className="xl:col-span-4 xl:sticky xl:top-6 space-y-4">
+          <div className="bg-white border border-[#E8DDC8] rounded-2xl shadow-sm p-5 sm:p-6 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-[#E8DDC8]/70">
+              <div className="w-8 h-8 rounded-full bg-[#FAF5EB] border border-[#C49A4A]/50 flex items-center justify-center shrink-0">
+                <Info className="w-4 h-4 text-[#B78B36]" />
+              </div>
+              <h3 className="font-serif text-xl font-semibold text-[#252525]">
+                Quick Information
+              </h3>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                About Section Heading
-              </label>
-              <input
-                type="text"
-                value={form.about_title}
-                onChange={(e) => setForm((p) => ({ ...p, about_title: e.target.value }))}
-                className="w-full min-h-[44px] px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
+            <dl className="divide-y divide-[#E8DDC8]/60 text-xs sm:text-[13px]">
+              <div className="py-2.5 flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[#77716A] shrink-0">
+                  <Sparkles className="w-3.5 h-3.5 text-[#C49A4A]" />
+                  <span>Website Title</span>
+                </dt>
+                <dd className="font-medium text-[#252525] text-right leading-snug break-words min-w-0">
+                  {savedForm.business_name || savedForm.website_title || 'EVERSHINE JEWELS'}
+                </dd>
+              </div>
+
+              <div className="py-2.5 flex items-center justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[#77716A] shrink-0">
+                  <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>WhatsApp Number</span>
+                </dt>
+                <dd className="font-medium text-[#252525] text-right break-all min-w-0">
+                  {quickWhatsAppDigits ? `+${quickWhatsAppDigits}` : 'Not configured'}
+                </dd>
+              </div>
+
+              <div className="py-2.5 flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[#77716A] shrink-0">
+                  <Phone className="w-3.5 h-3.5 text-[#C49A4A]" />
+                  <span>Contact Number</span>
+                </dt>
+                <dd className="font-medium text-[#252525] text-right leading-snug break-words min-w-0">
+                  {savedForm.contact_number || 'Not configured'}
+                </dd>
+              </div>
+
+              <div className="py-2.5 flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[#77716A] shrink-0">
+                  <Mail className="w-3.5 h-3.5 text-[#C49A4A]" />
+                  <span>Email Address</span>
+                </dt>
+                <dd className="font-medium text-[#252525] text-right leading-snug break-all min-w-0">
+                  {savedForm.email || 'Not configured'}
+                </dd>
+              </div>
+
+              <div className="py-2.5 flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-[#77716A] shrink-0">
+                  <Clock className="w-3.5 h-3.5 text-[#C49A4A]" />
+                  <span>Business Hours</span>
+                </dt>
+                <dd className="font-medium text-[#252525] text-right leading-snug break-words min-w-0">
+                  {quickHoursDisplay}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="rounded-xl bg-[#FAF5EB] border border-[#E8DDC8] p-3.5 flex items-start gap-2.5 text-xs text-[#554B3E]">
+              <Lightbulb className="w-4 h-4 text-[#B78B36] shrink-0 mt-0.5" />
+              <p className="leading-relaxed">
+                <strong>Tip:</strong> Make sure your WhatsApp number is correct to receive
+                customer enquiries.
+              </p>
+            </div>
+          </div>
+
+          {/* Save & Reset Actions */}
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={handleReset}
+              disabled={saving || Boolean(uploadingKey)}
+              className="min-h-[48px] px-4 py-2.5 inline-flex items-center justify-center gap-2 bg-white border border-[#E8DDC8] hover:border-[#C49A4A] text-sm font-medium text-[#252525] rounded-xl disabled:opacity-50 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 text-[#9A742E]" />
+              Reset
+            </button>
+
+            <button
+              type="submit"
+              disabled={saving || Boolean(uploadingKey)}
+              className="min-h-[48px] px-4 py-2.5 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#D5AC5C] to-[#A8792E] hover:from-[#C99B47] hover:to-[#976B24] text-white text-sm font-semibold rounded-xl shadow-sm disabled:opacity-60 transition-all cursor-pointer"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4" />
+                  Save Changes
+                </>
+              )}
+            </button>
+          </div>
+        </aside>
+      </form>
+
+      {/* Unsaved Changes Protection Modal */}
+      {pendingTab && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="unsaved-modal-title"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50"
+        >
+          <div className="bg-white rounded-t-2xl sm:rounded-2xl border border-[#E8DDC8] max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <h3
+                  id="unsaved-modal-title"
+                  className="font-serif text-xl font-semibold text-[#252525]"
+                >
+                  Unsaved Changes
+                </h3>
+                <p className="text-xs sm:text-sm text-[#77716A] mt-1">
+                  You have unsaved edits in{' '}
+                  <strong className="text-[#252525]">{currentTabMeta?.label}</strong>.
+                  Save them or discard before switching to{' '}
+                  <strong className="text-[#252525]">{pendingTabMeta?.label}</strong>?
+                </p>
+              </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-medium uppercase tracking-wider text-[#555555] mb-1.5">
-                About Brand Story
-              </label>
-              <textarea
-                rows={4}
-                value={form.about_story}
-                onChange={(e) => setForm((p) => ({ ...p, about_story: e.target.value }))}
-                className="w-full px-3.5 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
-              />
+            <div className="flex flex-col sm:flex-row sm:justify-end gap-2 pt-2 border-t border-[#E8DDC8]/60">
+              <button
+                type="button"
+                onClick={() => setPendingTab('')}
+                className="min-h-[42px] px-4 py-2 border border-[#E8DDC8] text-xs sm:text-sm font-medium rounded-xl text-[#252525] hover:bg-[#FAF5EB] cursor-pointer"
+              >
+                Stay Here
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardAndSwitch}
+                className="min-h-[42px] px-4 py-2 border border-red-200 text-xs sm:text-sm font-medium rounded-xl text-red-700 hover:bg-red-50 cursor-pointer"
+              >
+                Discard &amp; Switch
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAndSwitch}
+                disabled={saving}
+                className="min-h-[42px] px-4 py-2 bg-gradient-to-r from-[#D5AC5C] to-[#A8792E] text-white text-xs sm:text-sm font-semibold rounded-xl hover:opacity-95 disabled:opacity-60 cursor-pointer"
+              >
+                {saving ? 'Saving...' : 'Save & Switch'}
+              </button>
             </div>
           </div>
         </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={saving || Boolean(uploadingKey)}
-            className="min-h-[48px] px-8 py-3 bg-[#252525] text-white text-sm font-medium rounded-lg hover:bg-[#3a3a3a] disabled:opacity-60 transition-colors cursor-pointer"
-          >
-            {saving ? 'Saving Settings...' : 'Save Website Settings'}
-          </button>
-        </div>
-      </form>
+      )}
     </div>
   )
 }

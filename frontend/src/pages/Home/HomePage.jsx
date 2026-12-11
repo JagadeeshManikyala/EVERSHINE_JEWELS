@@ -13,6 +13,7 @@ import { storefrontApi } from '../../services/jewelleryService'
 import { openGeneralWhatsApp, sanitizeWhatsAppNumber } from '../../services/whatsappService'
 import { optimizeImageUrl } from '../../utils/formatters'
 import ProductCard from '../../components/products/ProductCard'
+import RichStoryText from '../../components/common/RichStoryText'
 import { ErrorBanner, ProductGridSkeleton } from '../../components/common/LoadingState'
 
 const WHY_CHOOSE_ITEMS = [
@@ -50,16 +51,41 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const featuredIdKey = JSON.stringify(settings?.featured_product_ids || [])
+  const featuredCategoryKey = JSON.stringify(settings?.featured_category_ids || [])
+
   const loadHomeData = async () => {
     setLoading(true)
     setError('')
     try {
+      const selectedFeaturedIds = Array.isArray(settings?.featured_product_ids)
+        ? settings.featured_product_ids
+        : []
+      const featuredParams =
+        selectedFeaturedIds.length > 0
+          ? { ids: selectedFeaturedIds.join(','), page_size: Math.max(4, selectedFeaturedIds.length) }
+          : { featured: true, page_size: 4 }
+
       const [catData, featData, newData] = await Promise.all([
         storefrontApi.getCategories(),
-        storefrontApi.getProducts({ featured: true, page_size: 4 }),
+        storefrontApi.getProducts(featuredParams),
         storefrontApi.getProducts({ new_arrival: true, page_size: 4 }),
       ])
-      setCategories(catData)
+
+      const selectedCategoryIds = Array.isArray(settings?.featured_category_ids)
+        ? settings.featured_category_ids
+        : []
+      let resolvedCategories = catData || []
+      if (selectedCategoryIds.length > 0) {
+        const picked = selectedCategoryIds
+          .map((cid) => resolvedCategories.find((cat) => cat.id === cid))
+          .filter(Boolean)
+        if (picked.length > 0) {
+          resolvedCategories = picked
+        }
+      }
+
+      setCategories(resolvedCategories)
       setFeatured(featData.items || [])
       setNewArrivals(newData.items || [])
     } catch {
@@ -71,7 +97,8 @@ export default function HomePage() {
 
   useEffect(() => {
     loadHomeData()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featuredIdKey, featuredCategoryKey])
 
   const bannerImage = optimizeImageUrl(
     settings?.homepage_banner_image_url || '/images/samples/hero-banner.jpg',
@@ -81,6 +108,17 @@ export default function HomePage() {
   const bannerDescription =
     settings?.homepage_banner_description ||
     'Discover timeless gold jewellery crafted to make every moment special.'
+  const bannerButtonText =
+    settings?.homepage_banner_button_text || 'Explore Collection'
+  const bannerButtonLink =
+    settings?.homepage_banner_button_link || '/collections'
+  const isExternalBannerLink = /^https?:\/\//i.test(bannerButtonLink)
+  const promoTitle =
+    settings?.promo_section_title ||
+    'Looking for Custom Weights or Today’s Gold Quotation?'
+  const promoDescription =
+    settings?.promo_section_description ||
+    'Connect directly with our showroom team on WhatsApp for design close-ups, pricing details, and personalised bridal appointments.'
   const businessName = settings?.business_name || 'EVERSHINE JEWELS'
   const hasWhatsApp = Boolean(sanitizeWhatsAppNumber(settings?.whatsapp_number))
 
@@ -114,29 +152,41 @@ export default function HomePage() {
             </div>
 
             {/* Editorial Copy */}
-            <div className="relative z-10 md:col-span-7 lg:col-span-6 px-4 sm:px-6 lg:px-8 py-9 sm:py-14 lg:py-20">
-              <p className="text-[11px] sm:text-xs font-medium tracking-[0.28em] uppercase text-[#9A742E] mb-3">
+            <div className="relative z-10 md:col-span-7 lg:col-span-6 px-4 sm:px-6 lg:px-8 py-6 sm:py-14 lg:py-20">
+              <p className="text-[11px] sm:text-xs font-medium tracking-[0.28em] uppercase text-[#9A742E] mb-2">
                 {businessName}
               </p>
-              <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-semibold text-[#252525] leading-[1.08] tracking-tight mb-4">
+              <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl font-semibold text-[#252525] leading-[1.08] tracking-tight mb-3 sm:mb-4">
                 {bannerTitle}
               </h1>
-              <p className="text-sm sm:text-base lg:text-lg text-[#555555] leading-relaxed max-w-lg mb-7">
+              <p className="text-sm sm:text-base lg:text-lg text-[#555555] leading-relaxed max-w-lg mb-5 sm:mb-7">
                 {bannerDescription}
               </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  to="/collections"
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3 bg-[#252525] text-white text-sm font-medium tracking-wide rounded-lg hover:bg-[#3a3a3a] transition-colors"
-                >
-                  Explore Collection
-                  <ArrowRight className="w-4 h-4 text-[#E5D2A5]" />
-                </Link>
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
+                {isExternalBannerLink ? (
+                  <a
+                    href={bannerButtonLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3 bg-[#252525] text-white text-sm font-medium tracking-wide rounded-xl sm:rounded-lg hover:bg-[#3a3a3a] transition-colors"
+                  >
+                    {bannerButtonText}
+                    <ArrowRight className="w-4 h-4 text-[var(--color-gold-light)]" />
+                  </a>
+                ) : (
+                  <Link
+                    to={bannerButtonLink}
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3 bg-[#252525] text-white text-sm font-medium tracking-wide rounded-xl sm:rounded-lg hover:bg-[#3a3a3a] transition-colors"
+                  >
+                    {bannerButtonText}
+                    <ArrowRight className="w-4 h-4 text-[var(--color-gold-light)]" />
+                  </Link>
+                )}
                 {hasWhatsApp && (
                   <button
                     type="button"
                     onClick={() => openGeneralWhatsApp(settings)}
-                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-white/90 border border-[#C6A15B] text-[#252525] text-sm font-medium rounded-lg hover:bg-[#F8F5EF] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 bg-white/95 border border-[#C6A15B] text-[#252525] text-sm font-medium rounded-xl sm:rounded-lg hover:bg-[#F8F5EF] transition-colors cursor-pointer"
                   >
                     <MessageCircle className="w-4 h-4 text-[#C6A15B]" />
                     Enquire on WhatsApp
@@ -147,6 +197,29 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Mobile Quick Category Pill Bar */}
+      {categories.length > 0 && (
+        <div className="md:hidden bg-white border-b border-[#E5D2A5]/60 px-4 py-3 overflow-x-auto">
+          <div className="flex items-center gap-2 w-max">
+            <Link
+              to="/collections"
+              className="px-3.5 py-2 rounded-full text-xs font-medium bg-[#252525] text-white whitespace-nowrap"
+            >
+              All Jewellery
+            </Link>
+            {categories.map((cat) => (
+              <Link
+                key={cat.id}
+                to={`/collections?category=${encodeURIComponent(cat.slug)}`}
+                className="px-3.5 py-2 rounded-full text-xs font-medium bg-[#F8F5EF] border border-[#E5D2A5] text-[#252525] whitespace-nowrap active:bg-[#EFE7D6]"
+              >
+                {cat.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
@@ -303,7 +376,6 @@ export default function HomePage() {
                 <img
                   src="/images/samples/atelier-story.svg"
                   alt={`${businessName} Craftsmanship`}
-                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -315,10 +387,13 @@ export default function HomePage() {
               <h2 className="font-serif text-2xl sm:text-4xl font-semibold text-[#252525] leading-tight">
                 {settings?.about_title || 'Crafted in Pure Gold, Inspired by Heritage'}
               </h2>
-              <p className="text-sm sm:text-base text-[#555555] leading-relaxed">
-                {settings?.about_story ||
-                  'Every ornament at EVERSHINE JEWELS brings together traditional Indian craftsmanship, meticulous detailing, and timeless gold purity crafted to stay cherished across generations.'}
-              </p>
+              <RichStoryText
+                text={
+                  settings?.about_story ||
+                  'Every ornament at EVERSHINE JEWELS brings together traditional Indian craftsmanship, meticulous detailing, and timeless gold purity crafted to stay cherished across generations.'
+                }
+                className="text-sm sm:text-base text-[#555555] leading-relaxed space-y-2"
+              />
               <div className="pt-2">
                 <Link
                   to="/about"
@@ -344,21 +419,23 @@ export default function HomePage() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
           {WHY_CHOOSE_ITEMS.map((item) => {
             const Icon = item.icon
             return (
               <div
                 key={item.title}
-                className="bg-white border border-[#E5D2A5]/60 rounded-xl p-6 space-y-3"
+                className="bg-white border border-[#E5D2A5]/60 rounded-xl p-4 sm:p-6 space-y-2.5 sm:space-y-3"
               >
-                <div className="w-11 h-11 rounded-lg bg-[#F8F5EF] border border-[#E5D2A5] flex items-center justify-center">
+                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-[#F8F5EF] border border-[#E5D2A5] flex items-center justify-center">
                   <Icon className="w-5 h-5 text-[#C6A15B]" strokeWidth={1.7} />
                 </div>
-                <h3 className="font-serif text-xl font-semibold text-[#252525]">
+                <h3 className="font-serif text-lg sm:text-xl font-semibold text-[#252525] leading-snug">
                   {item.title}
                 </h3>
-                <p className="text-sm text-[#777777] leading-relaxed">{item.description}</p>
+                <p className="text-xs sm:text-sm text-[#777777] leading-relaxed">
+                  {item.description}
+                </p>
               </div>
             )
           })}
@@ -367,17 +444,16 @@ export default function HomePage() {
 
       {/* WhatsApp CTA Banner */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14 sm:pb-20">
-        <div className="bg-[#252525] text-white rounded-2xl p-7 sm:p-12 border border-[#C6A15B]/40 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+        <div className="bg-[#252525] text-white rounded-2xl p-7 sm:p-12 border border-[var(--color-gold-primary)]/40 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-2.5 max-w-2xl">
-            <p className="text-xs tracking-[0.24em] uppercase text-[#E5D2A5]">
+            <p className="text-xs tracking-[0.24em] uppercase text-[var(--color-gold-light)]">
               Personal Consultation
             </p>
             <h2 className="font-serif text-2xl sm:text-4xl font-semibold text-white">
-              Looking for Custom Weights or Today’s Gold Quotation?
+              {promoTitle}
             </h2>
             <p className="text-sm sm:text-base text-neutral-300 leading-relaxed">
-              Connect directly with our showroom team on WhatsApp for design close-ups,
-              pricing details, and personalised bridal appointments.
+              {promoDescription}
             </p>
           </div>
           <div className="flex flex-wrap gap-3 shrink-0 w-full lg:w-auto">
@@ -385,7 +461,8 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => openGeneralWhatsApp(settings)}
-                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 bg-[#C6A15B] text-[#252525] text-sm font-semibold rounded-lg hover:bg-[#E5D2A5] transition-colors cursor-pointer"
+                style={{ backgroundColor: 'var(--color-gold-primary)' }}
+                className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3 text-[#252525] text-sm font-semibold rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <MessageCircle className="w-5 h-5" />
                 Chat on WhatsApp

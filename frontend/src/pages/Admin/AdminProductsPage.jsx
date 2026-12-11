@@ -130,7 +130,7 @@ export default function AdminProductsPage() {
               setSearch(e.target.value)
             }}
             placeholder="Search name or code..."
-            className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+            className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
           />
         </div>
 
@@ -140,7 +140,7 @@ export default function AdminProductsPage() {
             setPage(1)
             setCategoryId(e.target.value)
           }}
-          className="min-h-[42px] px-3 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+          className="min-h-[42px] px-3 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
         >
           <option value="">All Categories</option>
           {categories.map((cat) => (
@@ -156,7 +156,7 @@ export default function AdminProductsPage() {
             setPage(1)
             setPublishedFilter(e.target.value)
           }}
-          className="min-h-[42px] px-3 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm focus:outline-none focus:border-[#C6A15B]"
+          className="min-h-[42px] px-3 py-2 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-base sm:text-sm focus:outline-none focus:border-[#C6A15B]"
         >
           <option value="">All Statuses</option>
           <option value="true">Published Only</option>
@@ -433,7 +433,7 @@ export default function AdminProductsPage() {
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete Product"
-        message={`Are you sure you want to permanently delete "${deleteTarget?.name}" (${deleteTarget?.product_code})? This will also delete its Cloudinary images.`}
+        message={`Are you sure you want to permanently delete "${deleteTarget?.name}" (${deleteTarget?.product_code})? This will also remove its stored images.`}
         confirmLabel="Delete Product"
         loading={deleting}
         onCancel={() => setDeleteTarget(null)}

@@ -114,9 +114,20 @@ export default function ProductDetailsPage() {
   ]
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-12 pb-28 sm:pb-16">
-      {/* Breadcrumb */}
-      <nav className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#777777] mb-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-12 pb-24 sm:pb-16">
+      {/* Mobile Compact Back Navigation */}
+      <div className="sm:hidden mb-3">
+        <Link
+          to="/collections"
+          className="inline-flex items-center gap-1.5 min-h-[38px] text-xs font-medium text-[#555555] active:text-[#252525]"
+        >
+          <ArrowLeft className="w-4 h-4 text-[#9A742E]" />
+          Back to Collections
+        </Link>
+      </div>
+
+      {/* Desktop/Tablet Breadcrumb */}
+      <nav className="hidden sm:flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#777777] mb-6">
         <Link to="/" className="hover:text-[#252525]">
           Home
         </Link>
@@ -314,9 +325,9 @@ export default function ProductDetailsPage() {
 
       {/* Sticky Mobile Bottom WhatsApp Action Bar */}
       {isAvailable && hasWhatsApp && (
-        <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 backdrop-blur-sm border-t border-[#E5D2A5] px-4 py-3 flex items-center justify-between gap-3">
+        <div className="sm:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5D2A5] shadow-[0_-6px_24px_rgba(37,37,37,0.1)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs text-[#777777] truncate">{product.name}</p>
+            <p className="text-[11px] text-[#777777] truncate">{product.name}</p>
             <p className="text-sm font-semibold text-[#252525] truncate">
               {hasVisiblePrice
                 ? formatINR(product.price)
@@ -326,7 +337,7 @@ export default function ProductDetailsPage() {
           <button
             type="button"
             onClick={handleWhatsAppEnquiry}
-            className="shrink-0 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#252525] text-white text-xs font-medium rounded-lg hover:bg-[#3a3a3a] cursor-pointer"
+            className="shrink-0 min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#252525] text-white text-xs font-medium rounded-xl active:bg-[#3a3a3a] cursor-pointer"
           >
             <MessageCircle className="w-4 h-4 text-[#E5D2A5]" />
             Enquire on WhatsApp

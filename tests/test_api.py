@@ -23,9 +23,12 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("ENVIRONMENT", "development")
     monkeypatch.setenv("DATABASE_URL", db_url)
     monkeypatch.setenv("JWT_SECRET_KEY", "test_jwt_secret_key_for_evershine_jewels_only_12345")
-    monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "")
-    monkeypatch.setenv("CLOUDINARY_API_KEY", "")
-    monkeypatch.setenv("CLOUDINARY_API_SECRET", "")
+    monkeypatch.setenv("AWS_ENDPOINT_URL_S3", "")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "")
+    monkeypatch.setenv("S3_BUCKET_NAME", "images")
+    monkeypatch.setenv("S3_UPLOAD_FOLDER", "evershine-jewels")
+    monkeypatch.setenv("S3_PUBLIC_ACCESS", "false")
 
     from api.app.core.config import get_settings
     from api.app.database.session import get_engine
@@ -65,7 +68,10 @@ def _login_admin(client: TestClient):
 
 
 def test_health_and_database_url_normalization():
+    from sqlalchemy.pool import NullPool
+
     from api.app.core.config import normalize_database_url
+    from api.app.database.session import build_engine, get_pg_connect_args
 
     assert (
         normalize_database_url("postgres://u:p@ep-abc.neon.tech/db?sslmode=require")
@@ -75,6 +81,16 @@ def test_health_and_database_url_normalization():
         normalize_database_url("postgresql://u:p@ep-abc.neon.tech/db")
         == "postgresql+psycopg://u:p@ep-abc.neon.tech/db"
     )
+
+    supabase_tx_url = (
+        "postgresql+psycopg://postgres.projref:pass%40123@"
+        "aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require"
+    )
+    connect_args = get_pg_connect_args(supabase_tx_url)
+    assert connect_args["prepare_threshold"] is None
+    engine = build_engine(supabase_tx_url)
+    assert isinstance(engine.pool, NullPool)
+    engine.dispose()
 
 
 def test_health_endpoint(client: TestClient):
@@ -111,7 +127,6 @@ def test_auth_protection_and_httponly_cookie(client: TestClient):
 
 
 def test_public_catalog_privacy_filters_and_sorting(client: TestClient):
-    # Public products return seeded 6 items, with EJ003 price hidden
     res = client.get("/api/products")
     assert res.status_code == 200
     data = res.json()
@@ -121,25 +136,21 @@ def test_public_catalog_privacy_filters_and_sorting(client: TestClient):
     assert ej003["show_price"] is False
     assert ej003["price"] is None
 
-    # Search by product code and name
     search_res = client.get("/api/products?search=EJ001")
     assert search_res.status_code == 200
     assert len(search_res.json()["items"]) == 1
     assert search_res.json()["items"][0]["name"] == "Traditional Gold Necklace"
 
-    # Filter by purity
     purity_res = client.get("/api/products?purity=18K")
     assert purity_res.status_code == 200
     assert [p["product_code"] for p in purity_res.json()["items"]] == ["EJ003"]
 
-    # Sort price ascending keeps hidden-price EJ003 at the end
     sort_asc = client.get("/api/products?sort=price_asc")
     items_asc = sort_asc.json()["items"]
     assert items_asc[-1]["product_code"] == "EJ003"
     visible_prices = [p["price"] for p in items_asc if p["price"] is not None]
     assert visible_prices == sorted(visible_prices)
 
-    # Admin sees hidden price for EJ003
     _login_admin(client)
     admin_res = client.get(f"/api/admin/products/{ej003['id']}")
     assert admin_res.status_code == 200
@@ -172,20 +183,20 @@ def test_unpublished_product_and_inactive_category_hidden_from_public(client: Te
     assert created.status_code == 201
     prod_id = created.json()["id"]
 
-    # Hidden from public list & details
     pub_list = client.get("/api/products?search=EJ999").json()
     assert pub_list["meta"]["total"] == 0
     assert client.get(f"/api/products/{prod_id}").status_code == 404
-
-    # Visible to admin
     assert client.get(f"/api/admin/products/{prod_id}").status_code == 200
 
 
-def test_product_crud_image_reordering_and_cloudinary_cleanup(client: TestClient, monkeypatch):
+def test_product_crud_image_reordering_and_s3_cleanup(client: TestClient, monkeypatch):
     _login_admin(client)
-    monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "demo-cloud")
-    monkeypatch.setenv("CLOUDINARY_API_KEY", "123456")
-    monkeypatch.setenv("CLOUDINARY_API_SECRET", "secret")
+    monkeypatch.setenv(
+        "AWS_ENDPOINT_URL_S3",
+        "https://example.storage.c-5.ap-southeast-1.aws.neon.tech",
+    )
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "nak_live_test")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "nsk_live_test")
     from api.app.core.config import get_settings
 
     get_settings.cache_clear()
@@ -207,14 +218,14 @@ def test_product_crud_image_reordering_and_cloudinary_cleanup(client: TestClient
             "is_published": True,
             "images": [
                 {
-                    "image_url": "https://res.cloudinary.com/demo/image/upload/v1/a.jpg",
-                    "public_id": "evershine/a",
+                    "image_url": "/api/media/evershine-jewels/products/a.jpg",
+                    "public_id": "evershine-jewels/products/a.jpg",
                     "is_primary": True,
                     "display_order": 0,
                 },
                 {
-                    "image_url": "https://res.cloudinary.com/demo/image/upload/v1/b.jpg",
-                    "public_id": "evershine/b",
+                    "image_url": "/api/media/evershine-jewels/products/b.jpg",
+                    "public_id": "evershine-jewels/products/b.jpg",
                     "is_primary": False,
                     "display_order": 1,
                 },
@@ -226,7 +237,6 @@ def test_product_crud_image_reordering_and_cloudinary_cleanup(client: TestClient
     img_ids = [img["id"] for img in prod["images"]]
     assert len(img_ids) == 2
 
-    # Reorder & flip primary image
     reordered = client.put(
         f"/api/admin/products/{prod['id']}/images/reorder",
         json={"image_ids": [img_ids[1], img_ids[0]], "primary_image_id": img_ids[1]},
@@ -236,25 +246,25 @@ def test_product_crud_image_reordering_and_cloudinary_cleanup(client: TestClient
     assert imgs_after[0]["id"] == img_ids[1]
     assert imgs_after[0]["is_primary"] is True
 
-    # Delete product triggers Cloudinary destroy for both public_ids
-    with patch("api.app.services.image_service.cloudinary.uploader.destroy") as mock_destroy:
-        mock_destroy.return_value = {"result": "ok"}
+    mock_s3 = MagicMock()
+    with patch("api.app.services.image_service.build_s3_client", return_value=mock_s3):
         deleted = client.delete(f"/api/products/{prod['id']}")
         assert deleted.status_code == 200
-        destroyed_ids = {call.args[0] for call in mock_destroy.call_args_list}
-        assert destroyed_ids == {"evershine/a", "evershine/b"}
+        deleted_keys = {call.kwargs["Key"] for call in mock_s3.delete_object.call_args_list}
+        assert deleted_keys == {
+            "evershine-jewels/products/a.jpg",
+            "evershine-jewels/products/b.jpg",
+        }
 
 
 def test_category_crud_and_settings_update(client: TestClient):
     _login_admin(client)
 
-    # Cannot delete category with products
     cats = client.get("/api/admin/categories").json()
     necklaces = next(c for c in cats if c["name"] == "Necklaces")
     del_conflict = client.delete(f"/api/categories/{necklaces['id']}")
     assert del_conflict.status_code == 409
 
-    # Create and delete empty category
     new_cat = client.post(
         "/api/categories",
         json={"name": "Anklets", "description": "Traditional gold anklets", "is_active": True},
@@ -263,27 +273,90 @@ def test_category_crud_and_settings_update(client: TestClient):
     anklet_id = new_cat.json()["id"]
     assert client.delete(f"/api/categories/{anklet_id}").status_code == 200
 
-    # Update settings and confirm public visibility
+    # Tab 1 partial update
+    tab1 = client.put(
+        "/api/settings",
+        json={
+            "business_name": "EVERSHINE GOLD PALACE",
+            "tagline": "Pure 22K Artisanal Gold",
+            "established_year": "1998",
+        },
+    )
+    assert tab1.status_code == 200
+
+    # Tab 2 partial update preserves Tab 1 fields
     updated = client.put(
         "/api/settings",
         json={
             "whatsapp_number": "919876543210",
-            "homepage_banner_title": "Timeless Heritage Gold",
+            "email": "care@evershinejewels.com",
+            "whatsapp_message_template": "Hi {business_name}, enquiry for {product_name} ({product_code})",
         },
     )
     assert updated.status_code == 200
-    pub_settings = client.get("/api/settings").json()
-    assert pub_settings["whatsapp_number"] == "919876543210"
-    assert pub_settings["homepage_banner_title"] == "Timeless Heritage Gold"
 
-    # Dashboard stats check
+    # Tab 3 location & structured hours auto-formats business_hours
+    tab3 = client.put(
+        "/api/settings",
+        json={
+            "city": "Jaipur",
+            "state": "Rajasthan",
+            "pin_code": "302001",
+            "opening_time": "10:00",
+            "closing_time": "20:00",
+            "working_days": "Mon - Sat",
+            "weekly_holiday": "Sunday",
+        },
+    )
+    assert tab3.status_code == 200
+
+    # Tab 4, Tab 5, Tab 6, Tab 7 partial updates
+    assert (
+        client.put(
+            "/api/settings",
+            json={
+                "primary_color": "#B8893A",
+                "secondary_color": "#EAD7AC",
+                "homepage_banner_title": "Timeless Heritage Gold",
+                "featured_product_ids": [2, 1],
+                "featured_category_ids": [necklaces["id"]],
+                "youtube_url": "https://youtube.com/@evershinejewels",
+                "pinterest_url": "https://pinterest.com/evershinejewels",
+                "website_title": "Evershine Gold Palace | Jaipur",
+                "search_engine_indexing": False,
+            },
+        ).status_code
+        == 200
+    )
+
+    pub_settings = client.get("/api/settings").json()
+    assert pub_settings["business_name"] == "EVERSHINE GOLD PALACE"
+    assert pub_settings["tagline"] == "Pure 22K Artisanal Gold"
+    assert pub_settings["whatsapp_number"] == "919876543210"
+    assert pub_settings["email"] == "care@evershinejewels.com"
+    assert pub_settings["business_hours"] == "Mon - Sat: 10:00 AM - 8:00 PM (Closed Sunday)"
+    assert pub_settings["primary_color"] == "#B8893A"
+    assert pub_settings["featured_product_ids"] == [2, 1]
+    assert pub_settings["youtube_url"] == "https://youtube.com/@evershinejewels"
+    assert pub_settings["website_title"] == "Evershine Gold Palace | Jaipur"
+    assert pub_settings["search_engine_indexing"] is False
+
+    # Public products custom ids ordering works and respects published status
+    ordered = client.get("/api/products?ids=2,1").json()
+    assert [item["id"] for item in ordered["items"]] == [2, 1]
+
+    # Validation checks reject bad hex / email / social URL
+    assert client.put("/api/settings", json={"primary_color": "gold"}).status_code == 422
+    assert client.put("/api/settings", json={"email": "not-an-email"}).status_code == 422
+    assert client.put("/api/settings", json={"instagram_url": "instagram.com/bad"}).status_code == 422
+
     dash = client.get("/api/admin/dashboard").json()
     assert dash["total_products"] == 6
     assert dash["published_products"] == 6
     assert dash["total_categories"] == 6
 
 
-def test_image_upload_validation_and_cloudinary_integration(client: TestClient, monkeypatch):
+def test_image_upload_validation_s3_proxy_and_public_mode(client: TestClient, monkeypatch):
     _login_admin(client)
 
     # 1. Invalid MIME type rejected
@@ -300,7 +373,7 @@ def test_image_upload_validation_and_cloudinary_integration(client: TestClient, 
     )
     assert spoofed.status_code == 400
 
-    # 3. Valid JPEG when Cloudinary unconfigured returns 503
+    # 3. Valid JPEG when S3 unconfigured returns 503
     valid_jpeg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"
     unconf = client.post(
         "/api/admin/images/upload",
@@ -308,26 +381,38 @@ def test_image_upload_validation_and_cloudinary_integration(client: TestClient, 
     )
     assert unconf.status_code == 503
 
-    # 4. Valid JPEG with mocked Cloudinary upload succeeds
-    monkeypatch.setenv("CLOUDINARY_CLOUD_NAME", "demo-cloud")
-    monkeypatch.setenv("CLOUDINARY_API_KEY", "123456")
-    monkeypatch.setenv("CLOUDINARY_API_SECRET", "secret")
+    # 4. Valid JPEG with mocked Neon S3 upload & media proxy read succeeds
+    monkeypatch.setenv(
+        "AWS_ENDPOINT_URL_S3",
+        "https://example.storage.c-5.ap-southeast-1.aws.neon.tech",
+    )
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "nak_live_test")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "nsk_live_test")
+    monkeypatch.setenv("S3_BUCKET_NAME", "images")
     from api.app.core.config import get_settings
 
     get_settings.cache_clear()
 
-    with patch("api.app.services.image_service.cloudinary.uploader.upload") as mock_upload:
-        mock_upload.return_value = {
-            "secure_url": "https://res.cloudinary.com/demo-cloud/image/upload/v1/evershine/piece.jpg",
-            "public_id": "evershine/piece",
-            "width": 1200,
-            "height": 1500,
-        }
+    mock_s3 = MagicMock()
+    mock_body = MagicMock()
+    mock_body.read.return_value = valid_jpeg
+    mock_s3.get_object.return_value = {"Body": mock_body, "ContentType": "image/jpeg"}
+
+    with patch("api.app.services.image_service.build_s3_client", return_value=mock_s3):
         ok = client.post(
             "/api/admin/images/upload",
             files={"file": ("piece.jpg", BytesIO(valid_jpeg), "image/jpeg")},
         )
         assert ok.status_code == 200
         body = ok.json()
-        assert body["public_id"] == "evershine/piece"
-        assert "cloudinary.com" in body["image_url"]
+        assert body["public_id"].startswith("evershine-jewels/products/")
+        assert body["image_url"] == f"/api/media/{body['public_id']}"
+        assert mock_s3.put_object.called
+
+        # Public media proxy serves uploaded asset cleanly
+        media_res = client.get(body["image_url"])
+        assert media_res.status_code == 200
+        assert media_res.content == valid_jpeg
+
+        # Traversal or outside prefix blocked
+        assert client.get("/api/media/other-folder/secret.jpg").status_code == 404

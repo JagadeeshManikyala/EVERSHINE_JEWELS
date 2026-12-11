@@ -3,14 +3,18 @@ import {
   Clock,
   ExternalLink,
   Facebook,
+  Globe,
   Instagram,
+  Mail,
   MapPin,
   MessageCircle,
   Phone,
+  Youtube,
 } from 'lucide-react'
 import { useSettings } from '../../contexts/SettingsContext'
 import {
   generateWhatsAppUrl,
+  isValidHttpUrl,
   openGeneralWhatsApp,
   sanitizeWhatsAppNumber,
 } from '../../services/whatsappService'
@@ -80,9 +84,16 @@ export default function ContactPage() {
                     Shop Address
                   </p>
                   <p className="text-[#252525] leading-relaxed">
-                    {settings?.address || 'Address to be configured in Admin Settings.'}
+                    {[
+                      settings?.address,
+                      [settings?.city, settings?.state, settings?.pin_code]
+                        .filter(Boolean)
+                        .join(', '),
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || 'Address to be configured in Admin Settings.'}
                   </p>
-                  {settings?.google_maps_url && (
+                  {isValidHttpUrl(settings?.google_maps_url) && (
                     <a
                       href={settings.google_maps_url}
                       target="_blank"
@@ -100,15 +111,49 @@ export default function ContactPage() {
                 <div className="w-10 h-10 rounded-lg bg-[#F8F5EF] border border-[#E5D2A5] flex items-center justify-center shrink-0">
                   <Phone className="w-5 h-5 text-[#C6A15B]" />
                 </div>
-                <div>
-                  <p className="text-xs uppercase tracking-wider text-[#777777] mb-0.5">
+                <div className="space-y-1">
+                  <p className="text-xs uppercase tracking-wider text-[#777777]">
                     Contact Number
                   </p>
-                  <p className="text-[#252525]">
-                    {settings?.contact_number || 'Not configured yet'}
-                  </p>
+                  {settings?.contact_number ? (
+                    <a
+                      href={`tel:${settings.contact_number.replace(/[^\d+]/g, '')}`}
+                      className="block text-[#252525] hover:text-[#9A742E] underline-offset-4 hover:underline"
+                    >
+                      {settings.contact_number}
+                    </a>
+                  ) : (
+                    <p className="text-[#252525]">Not configured yet</p>
+                  )}
+                  {settings?.alternate_contact_number && (
+                    <a
+                      href={`tel:${settings.alternate_contact_number.replace(/[^\d+]/g, '')}`}
+                      className="block text-sm text-[#777777] hover:text-[#9A742E]"
+                    >
+                      Alt: {settings.alternate_contact_number}
+                    </a>
+                  )}
                 </div>
               </div>
+
+              {settings?.email && (
+                <div className="flex items-start gap-3.5">
+                  <div className="w-10 h-10 rounded-lg bg-[#F8F5EF] border border-[#E5D2A5] flex items-center justify-center shrink-0">
+                    <Mail className="w-5 h-5 text-[#C6A15B]" />
+                  </div>
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-[#777777] mb-0.5">
+                      Email Address
+                    </p>
+                    <a
+                      href={`mailto:${settings.email}`}
+                      className="text-[#252525] hover:text-[#9A742E] underline-offset-4 hover:underline"
+                    >
+                      {settings.email}
+                    </a>
+                  </div>
+                </div>
+              )}
 
               <div className="flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-lg bg-[#F8F5EF] border border-[#E5D2A5] flex items-center justify-center shrink-0">
@@ -139,9 +184,12 @@ export default function ContactPage() {
               </div>
             </div>
 
-            {(settings?.instagram_url || settings?.facebook_url) && (
+            {(isValidHttpUrl(settings?.instagram_url) ||
+              isValidHttpUrl(settings?.facebook_url) ||
+              isValidHttpUrl(settings?.youtube_url) ||
+              isValidHttpUrl(settings?.pinterest_url)) && (
               <div className="pt-4 border-t border-[#E5D2A5]/60 flex flex-wrap items-center gap-3">
-                {settings.instagram_url && (
+                {isValidHttpUrl(settings?.instagram_url) && (
                   <a
                     href={settings.instagram_url}
                     target="_blank"
@@ -152,7 +200,7 @@ export default function ContactPage() {
                     Instagram
                   </a>
                 )}
-                {settings.facebook_url && (
+                {isValidHttpUrl(settings?.facebook_url) && (
                   <a
                     href={settings.facebook_url}
                     target="_blank"
@@ -161,6 +209,28 @@ export default function ContactPage() {
                   >
                     <Facebook className="w-4 h-4 text-[#C6A15B]" />
                     Facebook
+                  </a>
+                )}
+                {isValidHttpUrl(settings?.youtube_url) && (
+                  <a
+                    href={settings.youtube_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 bg-[#F8F5EF] border border-[#E5D2A5] rounded-lg text-xs font-medium text-[#252525] hover:border-[#C6A15B]"
+                  >
+                    <Youtube className="w-4 h-4 text-[#C6A15B]" />
+                    YouTube
+                  </a>
+                )}
+                {isValidHttpUrl(settings?.pinterest_url) && (
+                  <a
+                    href={settings.pinterest_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 min-h-[40px] px-4 py-2 bg-[#F8F5EF] border border-[#E5D2A5] rounded-lg text-xs font-medium text-[#252525] hover:border-[#C6A15B]"
+                  >
+                    <Globe className="w-4 h-4 text-[#C6A15B]" />
+                    Pinterest
                   </a>
                 )}
               </div>
@@ -197,7 +267,7 @@ export default function ContactPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="Enter your name"
-                  className="w-full min-h-[46px] px-4 py-2.5 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B]"
+                  className="w-full min-h-[48px] px-4 py-2.5 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-xl sm:rounded-lg text-base sm:text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B]"
                 />
               </div>
 
@@ -214,7 +284,7 @@ export default function ContactPage() {
                   value={enquiryNote}
                   onChange={(e) => setEnquiryNote(e.target.value)}
                   placeholder="E.g. Bridal 22K gold bangles around 30 grams, or showroom appointment..."
-                  className="w-full px-4 py-3 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-lg text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B]"
+                  className="w-full px-4 py-3 bg-[#F8F5EF]/50 border border-[#E5D2A5] rounded-xl sm:rounded-lg text-base sm:text-sm text-[#252525] focus:outline-none focus:border-[#C6A15B]"
                 />
               </div>
 
